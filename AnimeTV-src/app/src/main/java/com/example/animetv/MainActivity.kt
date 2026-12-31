@@ -242,15 +242,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         val visibleEpisodes = if (seasons.isEmpty()) episodes else episodes.filter { (it.season ?: chosenSeason) == chosenSeason }
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             items(visibleEpisodes, key = { it.id }) { ep ->
-                                                EpisodeCard(ep, activeEpisode?.id == ep.id) { 
-                                                    activeEpisode = ep
-                                                    scope.launch {
-                                                        busy = true
-                                                        runCatching { AddonRepository.loadStreams(item, ep.id) }.onSuccess { streams = it; showSources = true }
-                                                            .onFailure { message = it.message ?: "تعذر جلب مصادر الحلقة" }
-                                                        busy = false
-                                                    }
-                                                }
+                                                EpisodeCard(ep, activeEpisode?.id == ep.id) { loadEpisode(ep) }
                                             }
                                         }
                                     }
@@ -334,6 +326,16 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                     Text(if (busy) "جارٍ الاتصال…" else "Stremio compatible", color = Color(0xFF777B8C), fontSize = 10.sp)
                 }
             }
+            if (selected == null && playingUrl == null) {
+                Column(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
+                    .clip(RoundedCornerShape(24.dp)).background(Color(0xC91C2230))
+                    .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(24.dp))
+                    .padding(7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RailNavItem("الإعدادات", "⚙") { showSettings = true; showSearch = false; showAdd = false }
+                    RailNavItem("البحث", "⌕") { showSearch = true; showSettings = false; showAdd = false }
+                    RailNavItem("الإضافات", "◇") { showAdd = true; showSettings = false; showSearch = false }
+                }
+            }
             if (showSources) {
                 AlertDialog(onDismissRequest = { showSources = false }, containerColor = Color(0xF21B2030),
                     title = { Text("اختر مصدر التشغيل", color = Color.White) },
@@ -408,6 +410,23 @@ private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
         Text(icon, color = Color.White, fontSize = 18.sp)
         Spacer(Modifier.width(6.dp))
         Text(label, color = Color.White, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun RailNavItem(label: String, icon: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(Modifier.width(if (focused) 142.dp else 48.dp).height(48.dp)
+        .clip(RoundedCornerShape(16.dp))
+        .background(if (focused) Color.White.copy(alpha = .20f) else Color.Transparent)
+        .border(if (focused) 2.dp else 1.dp, if (focused) Purple else Color.Transparent, RoundedCornerShape(16.dp))
+        .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
+        .padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(icon, color = Color.White, fontSize = 20.sp)
+        if (focused) {
+            Spacer(Modifier.width(10.dp))
+            Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
+        }
     }
 }
 
