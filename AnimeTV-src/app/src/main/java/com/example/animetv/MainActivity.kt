@@ -65,6 +65,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var playingUrl by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var showSources by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("أضف رابط إضافة Stremio لعرض الأفلام والمسلسلات") }
@@ -131,14 +133,17 @@ private fun AnimeTvApp(activity: ComponentActivity) {
             } else {
                 Column(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("ANIME", color = Color.White, fontSize = 28.sp)
-                        Text(" TV", color = Purple, fontSize = 28.sp)
+                        Text("اكتشف", color = Color.White, fontSize = 28.sp)
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { showSettings = true }) { Text("الإعدادات ⚙") }
+                        GlassNavItem("الإعدادات", "⚙") { showSettings = true; showSearch = false; showAdd = false }
+                        Spacer(Modifier.width(8.dp))
+                        GlassNavItem("البحث", "⌕") { showSearch = true; showSettings = false; showAdd = false }
+                        Spacer(Modifier.width(8.dp))
+                        GlassNavItem("الإضافات", "◇") { showAdd = true; showSettings = false; showSearch = false }
                     }
                     Spacer(Modifier.height(14.dp))
                     when {
-                        showSettings -> {
+                        showSearch -> {\n                            Text("البحث", color = Color.White, fontSize = 30.sp)\n                            Spacer(Modifier.height(12.dp))\n                            OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true, label = { Text("ابحث عن فيلم أو مسلسل") }, modifier = Modifier.fillMaxWidth())\n                            Spacer(Modifier.height(12.dp))\n                            Text("تظهر النتائج من الكتالوجات المحمّلة في الصفحة الرئيسية.", color = Color.LightGray, fontSize = 13.sp)\n                        }\n                        showSettings -> {
                             Text("الإعدادات", color = Color.White, fontSize = 30.sp)
                             Spacer(Modifier.height(18.dp))
                             GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
@@ -219,7 +224,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     }
                                 }
                             } else {
-                                Text("مصادر المشاهدة", color = Color.White, fontSize = 21.sp)
+                                Button(onClick = { if (streams.isNotEmpty()) showSources = true else message = "ما فيه مصادر متاحة حالياً" }) { Text("▶  تشغيل") }
                             }
                             if (streams.isNotEmpty()) {
                                 Spacer(Modifier.height(12.dp))
@@ -253,7 +258,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             if (catalogs.isEmpty()) {
                                 Text("لا توجد كتالوجات بعد. أضف إضافة متوافقة مع Stremio.", color = Color.Gray)
                             } else {
-                                LazyColumn(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                                     items(catalogs) { catalog ->
                                         var rowItems by remember(catalog) { mutableStateOf<List<MediaItem>>(emptyList()) }
                                         var rowError by remember(catalog) { mutableStateOf<String?>(null) }
@@ -277,8 +282,28 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                         }
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(if (busy) "جارٍ الاتصال…" else "ANIME TV  •  Stremio compatible", color = Color(0xFF777B8C), fontSize = 10.sp)
+                    Text(if (busy) "جارٍ الاتصال…" else "Stremio compatible", color = Color(0xFF777B8C), fontSize = 10.sp)
                 }
+            }
+            if (showSources) {
+                AlertDialog(onDismissRequest = { showSources = false }, containerColor = Color(0xF21B2030),
+                    title = { Text("اختر مصدر التشغيل", color = Color.White) },
+                    text = {
+                        if (streams.isEmpty()) Text("ما فيه مصادر متاحة حالياً", color = Color.LightGray)
+                        else LazyColumn(Modifier.heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(streams) { stream ->
+                                GlassCard(Modifier.fillMaxWidth().clickable {
+                                    if (stream.url != null) playingUrl = stream.url
+                                    else if (stream.externalUrl != null) activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(stream.externalUrl)))
+                                    showSources = false
+                                }.padding(12.dp)) {
+                                    Text(stream.name, color = Color.White)
+                                    Text(stream.title, color = Color.LightGray, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { showSources = false }) { Text("إغلاق") } })
             }
             if (showAdd) {
                 AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("إضافة مصدر") },
