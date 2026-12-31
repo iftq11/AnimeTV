@@ -69,7 +69,7 @@ import kotlinx.coroutines.delay
 private val Bg = Color(0xFF080A10)
 private val Panel = Color(0xFF171B27)
 private val Purple = Color(0xFF9585FF)
-private val Glass = Color(0xB31C2230)
+private val Glass = Color(0xA61C2230)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -269,8 +269,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 AnimatedContent(
                                     targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster ?: item.poster,
                                     transitionSpec = {
-                                        (fadeIn(animationSpec = tween(520, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.90f, animationSpec = tween(520, easing = FastOutSlowInEasing))) togetherWith
-                                            (fadeOut(animationSpec = tween(260, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 1.025f, animationSpec = tween(260, easing = FastOutSlowInEasing)))
+                                        (fadeIn(animationSpec = tween(360, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.97f, animationSpec = tween(360, easing = FastOutSlowInEasing))) togetherWith
+                                            (fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 1.015f, animationSpec = tween(220, easing = FastOutSlowInEasing)))
                                     },
                                     label = "episodeBackdropExpansion"
                                 ) { backdrop ->
@@ -280,8 +280,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
                                 Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(600.dp)
                                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .58f), Color.Black.copy(alpha = .92f)))))
-                                Column(Modifier.align(Alignment.CenterEnd).widthIn(max = 520.dp).fillMaxWidth(.46f).fillMaxHeight()
-                                    .padding(horizontal = 30.dp, vertical = 28.dp),
+                                Column(Modifier.align(Alignment.TopEnd).widthIn(max = 540.dp).fillMaxWidth(.48f).fillMaxHeight()
+                                    .padding(start = 24.dp, end = 52.dp, top = 54.dp, bottom = 30.dp),
                                     verticalArrangement = Arrangement.Top) {
                                     Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
                                     Spacer(Modifier.height(26.dp))
@@ -401,8 +401,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         }
                                         val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
                                         Column {
-                                            Text(catalog.name, color = Color.White, fontSize = 19.sp, lineHeight = 24.sp, maxLines = 5,
-                                                softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                                            Text(catalog.name, color = Color.White, fontSize = 19.sp, lineHeight = 24.sp,
+                                                softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
                                                 modifier = Modifier.fillMaxWidth())
                                             Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp, maxLines = 2,
                                                 softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
@@ -428,8 +428,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                                             val target = rowIndex + if (down) 1 else -1
                                                             if (target in catalogs.indices) {
                                                                 scope.launch {
-                                                                    catalogListState.scrollToItem(target)
-                                                                    delay(65)
+                                                                    catalogListState.animateScrollToItem(target)
+                                                                    delay(110)
                                                                     runCatching { rowFocusRequesters[target].requestFocus() }
                                                                 }
                                                                 true
@@ -553,9 +553,10 @@ private fun AnimeTvApp(activity: ComponentActivity) {
 private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(
-        Modifier.clip(RoundedCornerShape(50))
-            .background(if (focused) Brush.horizontalGradient(listOf(Color(0x665E6B91), Color(0x553B4260))) else Brush.horizontalGradient(listOf(Color(0xAA30384B), Color(0x88171D2A))))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB9AEFF) else Color.White.copy(alpha = .24f), RoundedCornerShape(50))
+        Modifier.shadow(if (focused) 18.dp else 8.dp, RoundedCornerShape(50))
+            .clip(RoundedCornerShape(50))
+            .background(if (focused) Brush.horizontalGradient(listOf(Color(0xAA8796C4), Color(0x77545F83), Color(0x66404760))) else Brush.horizontalGradient(listOf(Color(0xBB39445A), Color(0x99232B3C), Color(0x88171D2A))))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White.copy(alpha = .78f) else Color.White.copy(alpha = .30f), RoundedCornerShape(50))
             .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
             .padding(horizontal = 13.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -593,9 +594,11 @@ private fun MetaChip(value: String) {
 
 @Composable
 private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(Color(0xCC343B50), Color(0xB31D2434), Color(0xAA111722))))
-        .border(1.dp, Color.White.copy(alpha = .28f), RoundedCornerShape(18.dp))
-        .shadow(18.dp, RoundedCornerShape(18.dp)), content = content)
+    Column(modifier.shadow(22.dp, RoundedCornerShape(22.dp))
+        .clip(RoundedCornerShape(22.dp))
+        .background(Brush.verticalGradient(listOf(Color(0xC94B536B), Color(0xA82A3247), Color(0xC9101522))))
+        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .48f), Color.White.copy(alpha = .10f), Color(0x669585FF))), RoundedCornerShape(22.dp))
+        .padding(1.dp), content = content)
 }
 
 @Composable
@@ -603,9 +606,10 @@ private fun EpisodeCard(episode: Episode, selected: Boolean, onClick: () -> Unit
     var focused by remember { mutableStateOf(false) }
     val highlighted = focused || selected
     Column(Modifier.width(230.dp).onFocusChanged { focused = it.isFocused }
-        .clip(RoundedCornerShape(16.dp))
-        .background(if (highlighted) Color(0xFF28243D) else Glass)
-        .border(if (highlighted) 3.dp else 1.dp, if (highlighted) Purple else Color.White.copy(alpha = .16f), RoundedCornerShape(16.dp))
+        .shadow(if (highlighted) 20.dp else 8.dp, RoundedCornerShape(18.dp))
+        .clip(RoundedCornerShape(18.dp))
+        .background(if (highlighted) Brush.verticalGradient(listOf(Color(0xAA777FA0), Color(0xAA343B59), Color(0xDD171D2B))) else Brush.verticalGradient(listOf(Color(0x883B455A), Color(0xAA171D2A))))
+        .border(if (highlighted) 2.dp else 1.dp, if (highlighted) Color.White.copy(alpha = .82f) else Color.White.copy(alpha = .22f), RoundedCornerShape(18.dp))
         .clickable(onClick = onClick).focusable().padding(9.dp)) {
         Box(Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(11.dp)).background(Panel)) {
             AsyncImage(model = episode.thumbnail, contentDescription = episode.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -625,6 +629,7 @@ private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, poster
     var focused by remember { mutableStateOf(false) }
     val focusModifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
     Column(Modifier.width(posterWidth.dp).then(focusModifier)
+        .shadow(if (focused) 22.dp else 5.dp, RoundedCornerShape(16.dp))
         .onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) onMoveVertical(true)
             else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) onMoveVertical(false)
