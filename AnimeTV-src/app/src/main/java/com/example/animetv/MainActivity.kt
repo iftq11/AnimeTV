@@ -368,7 +368,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     Text("الإضافات المثبتة ما توفر كتالوجات للعرض.", color = Color.Gray, fontSize = 15.sp)
                                 }
                             } else {
-                                LazyColumn(Modifier.weight(1f).fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                                     items(catalogs.flatMap { catalog -> listOf(catalog to 0, catalog to 20, catalog to 40) }) { (catalog, skip) ->
                                         var rowItems by remember(catalog, skip) { mutableStateOf<List<MediaItem>>(emptyList()) }
                                         var rowError by remember(catalog, skip) { mutableStateOf<String?>(null) }
@@ -382,7 +382,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
                                             Spacer(Modifier.height(9.dp))
                                             if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
-                                            LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(posterGap.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(posterGap.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                                                 items(filtered, key = { it.id }) { item ->
                                                 PosterCard(item, onFocusChange = { focused ->
                                                     if (focused && previewItem?.id != item.id) {
