@@ -136,16 +136,10 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                 VideoScreen(activity, playingUrl!!)
             } else {
                 Column(Modifier.fillMaxSize().padding(if (selected != null) 0.dp else 20.dp).padding(horizontal = if (selected != null) 0.dp else 42.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (selected == null) {
                         Text("اكتشف", color = Color.White, fontSize = 28.sp)
-                        Spacer(Modifier.weight(1f))
-                        GlassNavItem("الإعدادات", "⚙") { showSettings = true; showSearch = false; showAdd = false }
-                        Spacer(Modifier.width(8.dp))
-                        GlassNavItem("البحث", "⌕") { showSearch = true; showSettings = false; showAdd = false }
-                        Spacer(Modifier.width(8.dp))
-                        GlassNavItem("الإضافات", "◇") { showAdd = true; showSettings = false; showSearch = false }
+                        Spacer(Modifier.height(14.dp))
                     }
-                    Spacer(Modifier.height(14.dp))
                     when {
                         showSearch -> {
                             Text("البحث", color = Color.White, fontSize = 30.sp)
@@ -203,11 +197,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
                                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Transparent))))
                                 Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 18.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        GlassNavItem("رجوع", "‹") { selected = null; details = null; activeEpisode = null }
-                                        Spacer(Modifier.weight(1f))
-                                        Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White)
-                                    }
+                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White, fontSize = 13.sp)
                                     Spacer(Modifier.weight(1f))
                                     Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp)
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
