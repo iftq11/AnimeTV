@@ -111,7 +111,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
         streams = emptyList()
         scope.launch {
             busy = true
-            runCatching { AddonRepository.loadStreams(item, episode.id) }.onSuccess { streams = it }
+            runCatching { AddonRepository.loadStreams(item, episode.id) }
+                .onSuccess { streams = it; showSources = true }
                 .onFailure { message = it.message ?: "تعذر جلب مصادر الحلقة" }
             busy = false
         }
