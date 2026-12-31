@@ -290,9 +290,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .58f), Color.Black.copy(alpha = .92f)))))
                                 AnimatedVisibility(
                                     visible = true,
-                                    enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(460, easing = FastOutSlowInEasing)) +
-                                        fadeIn(animationSpec = tween(280)),
-                                    modifier = Modifier.align(Alignment.CenterEnd)
+                                    enter = fadeIn(animationSpec = tween(180)),
+                                    modifier = Modifier.align(Alignment.CenterRight)
                                 ) {
                                 Column(Modifier.widthIn(max = 540.dp).fillMaxWidth(.48f)
                                     .padding(start = 24.dp, end = 52.dp, top = 34.dp, bottom = 34.dp),
