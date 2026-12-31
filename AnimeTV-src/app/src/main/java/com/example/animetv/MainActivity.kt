@@ -185,64 +185,75 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                         selected != null -> {
                             val item = selected!!
                             val meta = details?.item ?: item
-                            Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(22.dp))) {
-                                AsyncImage(model = meta.background ?: meta.poster, contentDescription = null,
+                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))) {
+                                AsyncImage(model = activeEpisode?.thumbnail ?: meta.background ?: meta.poster, contentDescription = null,
                                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Bg.copy(alpha = 0.98f), Bg.copy(alpha = 0.78f), Color.Transparent))))
-                                Row(Modifier.fillMaxSize().padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    AsyncImage(model = meta.poster, contentDescription = meta.name,
-                                        modifier = Modifier.width(145.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(14.dp)),
-                                        contentScale = ContentScale.Crop)
-                                    Spacer(Modifier.width(24.dp))
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                        Text(meta.name, color = Color.White, fontSize = 29.sp)
-                                        Spacer(Modifier.height(10.dp))
-                                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                            details?.year?.let { MetaChip(it) }
-                                            details?.runtime?.let { MetaChip(it) }
-                                            details?.imdbRating?.let { MetaChip("★ IMDb $it") }
+                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
+                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Transparent))))
+                                Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 18.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        GlassNavItem("رجوع", "‹") { selected = null; details = null; activeEpisode = null }
+                                        Spacer(Modifier.weight(1f))
+                                        Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White)
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        details?.year?.let { MetaChip(it) }
+                                        details?.runtime?.let { MetaChip(it) }
+                                        details?.imdbRating?.let { MetaChip("★ IMDb $it") }
+                                        activeEpisode?.season?.let { MetaChip("الموسم $it") }
+                                    }
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(activeEpisode?.let { "الحلقة ${it.number ?: ""} • ${it.released ?: ""}" } ?: (meta.description ?: "لا يوجد ملخص متاح حالياً"),
+                                        color = Color(0xFFE7E7EE), fontSize = 15.sp, lineHeight = 22.sp, maxLines = 4)
+                                    Spacer(Modifier.height(16.dp))
+                                    if (item.type != "series" || activeEpisode != null) {
+                                        Button(onClick = {
+                                            if (activeEpisode == null) {
+                                                scope.launch {
+                                                    busy = true
+                                                    runCatching { AddonRepository.loadStreams(item) }.onSuccess { streams = it; showSources = true }
+                                                        .onFailure { message = it.message ?: "تعذر جلب المصادر" }
+                                                    busy = false
+                                                }
+                                            } else showSources = true
+                                        }, enabled = !busy, modifier = Modifier.width(190.dp).height(50.dp)) {
+                                            Text(if (busy) "جارٍ التحميل…" else "▶  تشغيل")
+                                        }
+                                    } else {
+                                        Text("الحلقات", color = Color.White, fontSize = 22.sp)
+                                    }
+                                    if (item.type == "series") {
+                                        Spacer(Modifier.height(16.dp))
+                                        val episodes = details?.episodes.orEmpty()
+                                        val seasons = episodes.mapNotNull { it.season }.distinct().sorted()
+                                        var chosenSeason by remember(item.id) { mutableIntStateOf(seasons.firstOrNull() ?: 1) }
+                                        if (seasons.isNotEmpty()) {
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                items(seasons) { season ->
+                                                    GlassNavItem("الموسم $season", "▾") { chosenSeason = season }
+                                                }
+                                            }
                                         }
                                         Spacer(Modifier.height(10.dp))
-                                        Text(meta.description ?: "لا يوجد ملخص متاح حالياً", color = Color(0xFFE0E1E8), maxLines = 4, fontSize = 14.sp, lineHeight = 20.sp)
-                                        if (busy) Text("جارٍ تحميل التفاصيل…", color = Purple, fontSize = 12.sp)
-                                    }
-                                }
-                            }
-                            Spacer(Modifier.height(18.dp))
-                            if (item.type == "series") {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text("الحلقات", color = Color.White, fontSize = 22.sp)
-                                    Spacer(Modifier.width(10.dp))
-                                    Text("${details?.episodes?.size ?: 0} حلقة", color = Color.Gray, fontSize = 12.sp)
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                val episodes = details?.episodes.orEmpty()
-                                if (episodes.isEmpty()) Text("لم ترجع الإضافة قائمة الحلقات لهذا المسلسل", color = Color.Gray)
-                                LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    items(episodes) { ep ->
-                                        EpisodeCard(ep, activeEpisode?.id == ep.id) { loadEpisode(ep) }
-                                    }
-                                }
-                            } else {
-                                Button(onClick = { if (streams.isNotEmpty()) showSources = true else message = "ما فيه مصادر متاحة حالياً" }) { Text("▶  تشغيل") }
-                            }
-                            if (streams.isNotEmpty()) {
-                                Spacer(Modifier.height(12.dp))
-                                Text(if (activeEpisode != null) "مصادر الحلقة: ${activeEpisode!!.title}" else "المصادر المتاحة",
-                                    color = Purple, fontSize = 15.sp)
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    items(streams) { stream ->
-                                        GlassCard(Modifier.width(250.dp).clickable {
-                                            if (stream.url != null) playingUrl = stream.url
-                                            else message = "هذا المصدر يحتاج فتحاً خارجياً: ${stream.externalUrl ?: "لا يوجد رابط"}"
-                                        }.padding(14.dp)) {
-                                            Text(stream.name, color = Color.White)
-                                            Text(stream.title, color = Color.LightGray, fontSize = 12.sp, maxLines = 2)
+                                        val visibleEpisodes = if (seasons.isEmpty()) episodes else episodes.filter { (it.season ?: chosenSeason) == chosenSeason }
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            items(visibleEpisodes, key = { it.id }) { ep ->
+                                                EpisodeCard(ep, activeEpisode?.id == ep.id) { 
+                                                    activeEpisode = ep
+                                                    scope.launch {
+                                                        busy = true
+                                                        runCatching { AddonRepository.loadStreams(item, ep.id) }.onSuccess { streams = it; showSources = true }
+                                                            .onFailure { message = it.message ?: "تعذر جلب مصادر الحلقة" }
+                                                        busy = false
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
-                            } else if (!busy && (item.type != "series" || activeEpisode != null)) {
-                                Text("ما فيه مصادر متاحة حالياً من الإضافات المثبتة", color = Color.Gray)
+                                if (busy) Text("جارٍ التحميل…", color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp))
                             }
                         }
                         else -> {
