@@ -145,7 +145,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                     }
                     Spacer(Modifier.height(14.dp))
                     when {
-                        showSearch -> {\n                            Text("البحث", color = Color.White, fontSize = 30.sp)\n                            Spacer(Modifier.height(12.dp))\n                            OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true, label = { Text("ابحث عن فيلم أو مسلسل") }, modifier = Modifier.fillMaxWidth())\n                            Spacer(Modifier.height(12.dp))\n                            Text("تظهر النتائج من الكتالوجات المحمّلة في الصفحة الرئيسية.", color = Color.LightGray, fontSize = 13.sp)\n                        }\n                        showSearch -> {
+                        showSearch -> {
                             Text("البحث", color = Color.White, fontSize = 30.sp)
                             Spacer(Modifier.height(12.dp))
                             OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true,
@@ -183,7 +183,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             Spacer(Modifier.height(14.dp))
                             GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
                                 Text("تحديث التطبيق", color = Color.White, fontSize = 21.sp)
-                                Text("الإصدار الحالي 0.4.0. افتح صفحة الإصدارات لتحميل أحدث APK عند توفره.", color = Color.LightGray, fontSize = 13.sp)
+                                Text("الإصدار الحالي 0.5.0. افتح صفحة الإصدارات لتحميل أحدث APK عند توفره.", color = Color.LightGray, fontSize = 13.sp)
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = {
                                     runCatching {
