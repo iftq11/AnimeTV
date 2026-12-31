@@ -165,6 +165,9 @@ private fun AnimeTvApp(activity: ComponentActivity) {
             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && selected == null && !navExpanded && !showAdd) {
                 navExpanded = true
                 true
+            } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && navExpanded) {
+                navExpanded = false
+                true
             } else false
         }) {
             if (playingUrl != null) {
