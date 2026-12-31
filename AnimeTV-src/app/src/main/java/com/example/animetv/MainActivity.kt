@@ -14,6 +14,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -122,6 +123,16 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     val prefs = remember { activity.getSharedPreferences("anime_tv_ui", android.content.Context.MODE_PRIVATE) }
     var posterWidth by remember { mutableFloatStateOf(prefs.getFloat("poster_width", 145f)) }
     var posterGap by remember { mutableFloatStateOf(prefs.getFloat("poster_gap", 14f)) }
+
+    val detailEntrance = remember { Animatable(1f) }
+    LaunchedEffect(selected?.id) {
+        if (selected != null) {
+            detailEntrance.snapTo(0f)
+            detailEntrance.animateTo(1f, animationSpec = tween(390, easing = FastOutSlowInEasing))
+        } else {
+            detailEntrance.snapTo(1f)
+        }
+    }
 
     fun refreshAddons() {
         scope.launch {
@@ -273,39 +284,55 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             val item = selected!!
                             val meta = details?.item ?: item
                             Box(Modifier.fillMaxSize()) {
-                                AnimatedContent(
-                                    targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster ?: item.poster,
-                                    transitionSpec = {
-                                        (slideInVertically(initialOffsetY = { -it }, animationSpec = tween(420, easing = FastOutSlowInEasing)) +
-                                            fadeIn(animationSpec = tween(240))) togetherWith
-                                            (slideOutVertically(targetOffsetY = { it / 5 }, animationSpec = tween(180, easing = FastOutSlowInEasing)) +
-                                                fadeOut(animationSpec = tween(160)))
-                                    },
-                                    label = "episodeBackdropExpansion"
-                                ) { backdrop ->
-                                    AsyncImage(model = backdrop, contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Box(Modifier.fillMaxSize().graphicsLayer {
+                                    translationY = -size.height * (1f - detailEntrance.value)
+                                }) {
+                                    AnimatedContent(
+                                        targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster ?: item.poster,
+                                        transitionSpec = {
+                                            (fadeIn(animationSpec = tween(220)) + scaleIn(initialScale = 1.025f, animationSpec = tween(360, easing = FastOutSlowInEasing))) togetherWith
+                                                (fadeOut(animationSpec = tween(180)))
+                                        },
+                                        label = "appleTvBackdrop"
+                                    ) { backdrop ->
+                                        AsyncImage(model = backdrop, contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    }
+                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                        listOf(Color.Black.copy(alpha = .12f), Color.Black.copy(alpha = .42f), Color.Black.copy(alpha = .88f), Bg))))
+                                    Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(720.dp)
+                                        .background(Brush.horizontalGradient(listOf(
+                                            Color.Transparent, Color.Black.copy(alpha = .34f),
+                                            Color.Black.copy(alpha = .72f), Color.Black.copy(alpha = .90f)))))
                                 }
-                                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
-                                Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(600.dp)
-                                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .58f), Color.Black.copy(alpha = .92f)))))
-                                Column(Modifier.align(Alignment.CenterStart).widthIn(max = 540.dp).fillMaxWidth(.48f)
-                                    .padding(start = 24.dp, end = 52.dp, top = 34.dp, bottom = 34.dp),
+                                Column(Modifier.align(Alignment.Center).widthIn(max = 720.dp).fillMaxWidth(.62f)
+                                    .graphicsLayer {
+                                        translationX = -size.width * (1f - detailEntrance.value)
+                                    }
+                                    .padding(horizontal = 34.dp, vertical = 28.dp),
                                     verticalArrangement = Arrangement.Center,
-                                    horizontalAlignment = Alignment.Start) {
-                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White.copy(alpha = .72f), fontSize = 13.sp, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
-                                    Spacer(Modifier.height(26.dp))
-                                    Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start)) {
+                                    horizontalAlignment = Alignment.End) {
+                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة",
+                                        color = Color.White.copy(alpha = .72f), fontSize = 13.sp,
+                                        textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                                    Spacer(Modifier.height(22.dp))
+                                    Text(activeEpisode?.title ?: meta.name, color = Color.White,
+                                        fontSize = 36.sp, lineHeight = 42.sp, maxLines = 2,
+                                        textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                                         details?.year?.let { MetaChip(it) }
                                         details?.runtime?.let { MetaChip(it) }
                                         details?.imdbRating?.let { MetaChip("★ IMDb $it") }
                                         activeEpisode?.season?.let { MetaChip("الموسم $it") }
                                     }
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(activeEpisode?.let { "الحلقة ${it.number ?: ""} • ${it.released ?: ""}" } ?: (meta.description ?: "لا يوجد ملخص متاح حالياً"),
-                                        color = Color(0xFFE7E7EE), fontSize = 15.sp, lineHeight = 22.sp, maxLines = 4, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                                    Spacer(Modifier.height(16.dp))
+                                    Spacer(Modifier.height(14.dp))
+                                    Text(activeEpisode?.let { "الحلقة ${it.number ?: ""} • ${it.released ?: ""}" }
+                                        ?: (meta.description ?: "لا يوجد ملخص متاح حالياً"),
+                                        color = Color(0xFFE7E7EE), fontSize = 15.sp, lineHeight = 23.sp,
+                                        maxLines = 4, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                                    Spacer(Modifier.height(18.dp))
                                     if (item.type != "series" || activeEpisode != null) {
                                         Button(onClick = {
                                             if (activeEpisode == null) {
@@ -320,7 +347,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Text(if (busy) "جارٍ التحميل…" else "▶  تشغيل")
                                         }
                                     } else {
-                                        Text("الحلقات", color = Color.White, fontSize = 22.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                                        Text("الحلقات", color = Color.White, fontSize = 22.sp,
+                                            textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                                     }
                                     if (item.type == "series" && activeEpisode == null) {
                                         Spacer(Modifier.height(16.dp))
@@ -336,17 +364,21 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         }
                                         Spacer(Modifier.height(10.dp))
                                         val visibleEpisodes = if (seasons.isEmpty()) episodes else episodes.filter { (it.season ?: chosenSeason) == chosenSeason }
-                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            contentPadding = PaddingValues(horizontal = 8.dp)) {
                                             items(visibleEpisodes, key = { it.id }) { ep ->
                                                 val numberedEpisode = if (ep.number == null) ep.copy(number = visibleEpisodes.indexOf(ep) + 1) else ep
                                                 EpisodeCard(numberedEpisode, false) { loadEpisode(numberedEpisode) }
                                             }
                                         }
                                     } else if (item.type == "series" && activeEpisode != null) {
-                                        TextButton(onClick = { activeEpisode = null; streams = emptyList() }) { Text("العودة إلى جميع الحلقات", color = Color.White) }
+                                        TextButton(onClick = { activeEpisode = null; streams = emptyList() }) {
+                                            Text("العودة إلى جميع الحلقات", color = Color.White)
+                                        }
                                     }
                                 }
-                                if (busy) Text("جارٍ التحميل…", color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp))
+                                if (busy) Text("جارٍ التحميل…", color = Color.White,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp))
                             }
                         }
                         else -> {
