@@ -419,14 +419,14 @@ private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
 @Composable
 private fun RailNavItem(label: String, icon: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.width(if (focused) 142.dp else 48.dp).height(48.dp)
+    Row(Modifier.width(if (focused) 142.dp else 12.dp).height(48.dp)
         .clip(RoundedCornerShape(16.dp))
         .background(if (focused) Color.White.copy(alpha = .20f) else Color.Transparent)
-        .border(if (focused) 2.dp else 1.dp, if (focused) Purple else Color.Transparent, RoundedCornerShape(16.dp))
+        .border(if (focused) 2.dp else 0.dp, if (focused) Purple else Color.Transparent, RoundedCornerShape(16.dp))
         .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
-        .padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(icon, color = Color.White, fontSize = 20.sp)
+        .padding(horizontal = if (focused) 13.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
         if (focused) {
+            Text(icon, color = Color.White, fontSize = 20.sp)
             Spacer(Modifier.width(10.dp))
             Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
         }
