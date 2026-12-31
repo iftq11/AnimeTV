@@ -16,6 +16,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +44,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -112,6 +115,9 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var previewDetails by remember { mutableStateOf<MetaDetails?>(null) }
     var previewLoadJob by remember { mutableStateOf<Job?>(null) }
     val catalogListState = rememberLazyListState()
+    val catalogItemsCache = remember { mutableStateMapOf<String, List<MediaItem>>() }
+    val catalogErrors = remember { mutableStateMapOf<String, String>() }
+    val catalogLoadStarted = remember { mutableStateMapOf<String, Boolean>() }
     val prefs = remember { activity.getSharedPreferences("anime_tv_ui", android.content.Context.MODE_PRIVATE) }
     var posterWidth by remember { mutableFloatStateOf(prefs.getFloat("poster_width", 145f)) }
     var posterGap by remember { mutableFloatStateOf(prefs.getFloat("poster_gap", 14f)) }
@@ -269,8 +275,10 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 AnimatedContent(
                                     targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster ?: item.poster,
                                     transitionSpec = {
-                                        (fadeIn(animationSpec = tween(360, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.97f, animationSpec = tween(360, easing = FastOutSlowInEasing))) togetherWith
-                                            (fadeOut(animationSpec = tween(220, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 1.015f, animationSpec = tween(220, easing = FastOutSlowInEasing)))
+                                        (slideInVertically(initialOffsetY = { -it }, animationSpec = tween(420, easing = FastOutSlowInEasing)) +
+                                            fadeIn(animationSpec = tween(240))) togetherWith
+                                            (slideOutVertically(targetOffsetY = { it / 5 }, animationSpec = tween(180, easing = FastOutSlowInEasing)) +
+                                                fadeOut(animationSpec = tween(160)))
                                     },
                                     label = "episodeBackdropExpansion"
                                 ) { backdrop ->
@@ -280,9 +288,15 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
                                 Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(600.dp)
                                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .58f), Color.Black.copy(alpha = .92f)))))
-                                Column(Modifier.align(Alignment.TopEnd).widthIn(max = 540.dp).fillMaxWidth(.48f).fillMaxHeight()
-                                    .padding(start = 24.dp, end = 52.dp, top = 54.dp, bottom = 30.dp),
-                                    verticalArrangement = Arrangement.Top) {
+                                AnimatedVisibility(
+                                    visible = true,
+                                    enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(460, easing = FastOutSlowInEasing)) +
+                                        fadeIn(animationSpec = tween(280)),
+                                    modifier = Modifier.align(Alignment.CenterEnd)
+                                ) {
+                                Column(Modifier.widthIn(max = 540.dp).fillMaxWidth(.48f)
+                                    .padding(start = 24.dp, end = 52.dp, top = 34.dp, bottom = 34.dp),
+                                    verticalArrangement = Arrangement.Center) {
                                     Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
                                     Spacer(Modifier.height(26.dp))
                                     Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, maxLines = 2)
@@ -335,6 +349,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     } else if (item.type == "series" && activeEpisode != null) {
                                         TextButton(onClick = { activeEpisode = null; streams = emptyList() }) { Text("العودة إلى جميع الحلقات", color = Color.White) }
                                     }
+                                }
                                 }
                                 if (busy) Text("جارٍ التحميل…", color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp))
                             }
@@ -392,12 +407,21 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 LazyColumn(state = catalogListState, modifier = Modifier.weight(1f).fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(22.dp)) {
                                     itemsIndexed(catalogs, key = { _, c -> "${c.addonId}:${c.type}:${c.id}" }) { rowIndex, catalog ->
-                                        var rowItems by remember(catalog) { mutableStateOf<List<MediaItem>>(emptyList()) }
-                                        var rowError by remember(catalog) { mutableStateOf<String?>(null) }
-                                        LaunchedEffect(catalog) {
-                                            runCatching { AddonRepository.loadCatalog(catalog, 0) }
-                                                .onSuccess { rowItems = it }
-                                                .onFailure { rowError = it.message }
+                                        val catalogKey = "${catalog.addonId}:${catalog.type}:${catalog.id}"
+                                        val rowItems = catalogItemsCache[catalogKey].orEmpty()
+                                        val rowError = catalogErrors[catalogKey]
+                                        LaunchedEffect(catalogKey) {
+                                            if (!catalogItemsCache.containsKey(catalogKey) && catalogLoadStarted[catalogKey] != true) {
+                                                catalogLoadStarted[catalogKey] = true
+                                                scope.launch {
+                                                    runCatching { AddonRepository.loadCatalog(catalog, 0) }
+                                                        .onSuccess { catalogItemsCache[catalogKey] = it }
+                                                        .onFailure {
+                                                            catalogErrors[catalogKey] = it.message ?: "تعذر تحميل الكتالوج"
+                                                            catalogLoadStarted.remove(catalogKey)
+                                                        }
+                                                }
+                                            }
                                         }
                                         val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
                                         Column {
@@ -555,8 +579,8 @@ private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
     Row(
         Modifier.shadow(if (focused) 18.dp else 8.dp, RoundedCornerShape(50))
             .clip(RoundedCornerShape(50))
-            .background(if (focused) Brush.horizontalGradient(listOf(Color(0xAA8796C4), Color(0x77545F83), Color(0x66404760))) else Brush.horizontalGradient(listOf(Color(0xBB39445A), Color(0x99232B3C), Color(0x88171D2A))))
-            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White.copy(alpha = .78f) else Color.White.copy(alpha = .30f), RoundedCornerShape(50))
+             .background(if (focused) Brush.verticalGradient(listOf(Color(0xDDEAF0FF), Color(0xAA7C8BAF), Color(0x88343E58))) else Brush.verticalGradient(listOf(Color(0x994B5870), Color(0x77313B51), Color(0x66202736))))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color.White.copy(alpha = .92f) else Color.White.copy(alpha = .24f), RoundedCornerShape(50))
             .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
             .padding(horizontal = 13.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -596,8 +620,8 @@ private fun MetaChip(value: String) {
 private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.shadow(22.dp, RoundedCornerShape(22.dp))
         .clip(RoundedCornerShape(22.dp))
-        .background(Brush.verticalGradient(listOf(Color(0xC94B536B), Color(0xA82A3247), Color(0xC9101522))))
-        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .48f), Color.White.copy(alpha = .10f), Color(0x669585FF))), RoundedCornerShape(22.dp))
+         .background(Brush.linearGradient(listOf(Color(0xCC69758F), Color(0xAA39465F), Color(0xBB1B2435), Color(0xCC101722))))
+        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = .72f), Color.White.copy(alpha = .18f), Color(0x779585FF), Color.White.copy(alpha = .34f))), RoundedCornerShape(22.dp))
         .padding(1.dp), content = content)
 }
 
@@ -627,28 +651,35 @@ private fun EpisodeCard(episode: Episode, selected: Boolean, onClick: () -> Unit
 private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, posterWidth: Float,
     focusRequester: FocusRequester? = null, onMoveVertical: (Boolean) -> Boolean = { false }, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.065f else 1f, animationSpec = tween(190, easing = FastOutSlowInEasing), label = "posterFocusScale")
     val focusModifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
     Column(Modifier.width(posterWidth.dp).then(focusModifier)
-        .shadow(if (focused) 22.dp else 5.dp, RoundedCornerShape(16.dp))
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .shadow(if (focused) 26.dp else 5.dp, RoundedCornerShape(16.dp))
         .onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) onMoveVertical(true)
             else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) onMoveVertical(false)
             else false
         }.onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
-        .clip(RoundedCornerShape(14.dp))
-        .border(if (focused) 3.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
         .clickable(onClick = onClick).focusable()) {
-        Box(Modifier.fillMaxWidth().height((posterWidth * 1.41f).dp).background(Panel)) {
+        Box(Modifier.fillMaxWidth().height((posterWidth * 1.41f).dp)
+            .clip(RoundedCornerShape(14.dp)).background(Panel)
+            .border(if (focused) 2.dp else 1.dp,
+                if (focused) Color.White.copy(alpha = .92f) else Color.White.copy(alpha = .18f),
+                RoundedCornerShape(14.dp))) {
             AsyncImage(model = item.poster, contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (item.poster.isNullOrBlank()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(item.name, color = Color.White, maxLines = 3)
             }
+            if (focused) Box(Modifier.fillMaxWidth().height(54.dp).align(Alignment.TopCenter)
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .24f), Color.Transparent))))
         }
-        Spacer(Modifier.height(6.dp))
-        Text(item.name, color = Color.White, maxLines = 2, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 3.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(item.name, color = if (focused) Color.White else Color(0xFFE2E5EE),
+            maxLines = 2, fontSize = 13.sp, lineHeight = 17.sp,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp))
     }
 }
-
 @Composable
 private fun VideoScreen(activity: ComponentActivity, url: String, onExit: () -> Unit) {
     val decor = activity.window.decorView
