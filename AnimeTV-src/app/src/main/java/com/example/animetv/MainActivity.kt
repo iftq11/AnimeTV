@@ -305,7 +305,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Color.Transparent, Color.Black.copy(alpha = .34f),
                                             Color.Black.copy(alpha = .72f), Color.Black.copy(alpha = .90f)))))
                                 }
-                                Column(Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).widthIn(max = 820.dp).fillMaxWidth(.72f)
+                                Column(Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).fillMaxWidth(.90f)
                                     .padding(horizontal = 34.dp, vertical = 28.dp),
                                     verticalArrangement = Arrangement.Center,
                                     horizontalAlignment = Alignment.End) {
