@@ -7,6 +7,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -109,7 +116,9 @@ private fun AnimeTvApp(activity: ComponentActivity) {
         val item = selected ?: return
         activeEpisode = episode
         streams = emptyList()
+        showSources = false
         scope.launch {
+            kotlinx.coroutines.delay(520)
             busy = true
             runCatching { AddonRepository.loadStreams(item, episode.id) }
                 .onSuccess { streams = it; showSources = true }
@@ -138,8 +147,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
             } else {
                 Column(Modifier.fillMaxSize().padding(if (selected != null) 0.dp else 20.dp).padding(horizontal = if (selected != null) 0.dp else 42.dp)) {
                     if (selected == null) {
-                        Text("اكتشف", color = Color.White, fontSize = 28.sp)
-                        Spacer(Modifier.height(14.dp))
+                        
                     }
                     when {
                         showSearch -> {
@@ -193,8 +201,17 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             val item = selected!!
                             val meta = details?.item ?: item
                             Box(Modifier.fillMaxSize()) {
-                                AsyncImage(model = activeEpisode?.thumbnail ?: meta.background ?: meta.poster, contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                AnimatedContent(
+                                    targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster,
+                                    transitionSpec = {
+                                        (fadeIn(animationSpec = tween(520)) + scaleIn(initialScale = 1.12f, animationSpec = tween(520))) togetherWith
+                                            (fadeOut(animationSpec = tween(220)) + scaleOut(targetScale = 0.96f, animationSpec = tween(220)))
+                                    },
+                                    label = "episodeBackdropExpansion"
+                                ) { backdrop ->
+                                    AsyncImage(model = backdrop, contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                }
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
                                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Transparent))))
                                 Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 18.dp)) {
@@ -252,18 +269,11 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             }
                         }
                         else -> {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("اكتشف المحتوى", color = Color.White, fontSize = 30.sp)
-                                    Text(message, color = Color.LightGray, fontSize = 13.sp)
-                                }
-                                OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true,
-                                    label = { Text("بحث في الكتالوجات") }, modifier = Modifier.width(260.dp))
-                            }
-                            Spacer(Modifier.height(18.dp))
+                            if (message.isNotBlank() && catalogs.isEmpty()) Text(message, color = Color.LightGray, fontSize = 13.sp)
+                            Spacer(Modifier.height(6.dp))
                             if (previewItem != null) {
                                 val preview = previewDetails?.item ?: previewItem!!
-                                Box(Modifier.fillMaxWidth().height(188.dp).clip(RoundedCornerShape(20.dp))) {
+                                Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(20.dp))) {
                                     AsyncImage(model = preview.background ?: preview.poster, contentDescription = null,
                                         modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF0080A10), Color(0xB3080A10), Color.Transparent))))
