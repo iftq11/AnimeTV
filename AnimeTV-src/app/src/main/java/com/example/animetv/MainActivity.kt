@@ -245,7 +245,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     label = "episodeBackdropExpansion"
                                 ) { backdrop ->
                                     AsyncImage(model = backdrop, contentDescription = null,
-                                        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }, contentScale = ContentScale.Crop)
+                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
                                 }
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
                                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Transparent))))
