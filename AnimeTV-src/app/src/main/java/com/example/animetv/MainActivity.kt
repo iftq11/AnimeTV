@@ -86,7 +86,14 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var showSearch by remember { mutableStateOf(false) }
     var navExpanded by remember { mutableStateOf(false) }
     val navFocusRequester = remember { FocusRequester() }
+    val emptyAddFocusRequester = remember { FocusRequester() }
     LaunchedEffect(navExpanded) { if (navExpanded) runCatching { navFocusRequester.requestFocus() } }
+    LaunchedEffect(addons.isEmpty(), busy, selected) {
+        if (addons.isEmpty() && !busy && selected == null) {
+            kotlinx.coroutines.delay(180)
+            runCatching { emptyAddFocusRequester.requestFocus() }
+        }
+    }
     var showSources by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -310,20 +317,24 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             }
                         }
                         else -> {
-                                            if (addons.isEmpty()) {
+                            if (addons.isEmpty()) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     GlassCard(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(24.dp)) {
                                         Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text("مرحبًا بك في Anime TV", color = Color.White, fontSize = 25.sp)
                                             Spacer(Modifier.height(12.dp))
-                                            Text("ما فيه إضافات مثبتة حاليًا. أضف إضافة عشان تظهر لك الأفلام والمسلسلات والحلقات.", color = Color.LightGray, fontSize = 15.sp, lineHeight = 22.sp)
+                                            Text("ما فيه إضافات مثبتة حاليًا. لازم تضيف إضافة أول عشان تظهر لك الأفلام والمسلسلات والحلقات.", color = Color.LightGray, fontSize = 15.sp, lineHeight = 22.sp)
                                             Spacer(Modifier.height(20.dp))
-                                            Button(onClick = { showAdd = true; navExpanded = false }, modifier = Modifier.width(190.dp).height(48.dp)) {
-                                                Text("إضافة إضافات")
+                                            Button(
+                                                onClick = { showAdd = true; navExpanded = false },
+                                                modifier = Modifier.focusRequester(emptyAddFocusRequester).width(210.dp).height(52.dp)
+                                            ) {
+                                                Text("إضافة إضافة")
                                             }
                                         }
                                     }
                                 }
+                            } else {
                             } else {
                             Spacer(Modifier.height(6.dp))
                             if (previewItem != null) {
