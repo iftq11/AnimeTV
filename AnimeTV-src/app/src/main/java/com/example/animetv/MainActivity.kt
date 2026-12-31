@@ -269,8 +269,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 AnimatedContent(
                                     targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster ?: item.poster,
                                     transitionSpec = {
-                                        (fadeIn(animationSpec = tween(900, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.90f, animationSpec = tween(900, easing = FastOutSlowInEasing))) togetherWith
-                                            (fadeOut(animationSpec = tween(420, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 1.025f, animationSpec = tween(420, easing = FastOutSlowInEasing)))
+                                        (fadeIn(animationSpec = tween(520, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.90f, animationSpec = tween(520, easing = FastOutSlowInEasing))) togetherWith
+                                            (fadeOut(animationSpec = tween(260, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 1.025f, animationSpec = tween(260, easing = FastOutSlowInEasing)))
                                     },
                                     label = "episodeBackdropExpansion"
                                 ) { backdrop ->
@@ -280,11 +280,12 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
                                 Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(600.dp)
                                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .58f), Color.Black.copy(alpha = .92f)))))
-                                Column(Modifier.align(Alignment.CenterEnd).width(520.dp).fillMaxHeight()
-                                    .padding(horizontal = 30.dp, vertical = 18.dp)) {
-                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White, fontSize = 13.sp)
-                                    Spacer(Modifier.weight(1f))
-                                    Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp)
+                                Column(Modifier.align(Alignment.CenterEnd).widthIn(max = 520.dp).fillMaxWidth(.46f).fillMaxHeight()
+                                    .padding(horizontal = 30.dp, vertical = 28.dp),
+                                    verticalArrangement = Arrangement.Top) {
+                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
+                                    Spacer(Modifier.height(26.dp))
+                                    Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, maxLines = 2)
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         details?.year?.let { MetaChip(it) }
                                         details?.runtime?.let { MetaChip(it) }
@@ -400,7 +401,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         }
                                         val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
                                         Column {
-                                            Text(catalog.name, color = Color.White, fontSize = 20.sp, maxLines = 3,
+                                            Text(catalog.name, color = Color.White, fontSize = 19.sp, lineHeight = 24.sp, maxLines = 5,
                                                 softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
                                                 modifier = Modifier.fillMaxWidth())
                                             Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp, maxLines = 2,
@@ -427,8 +428,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                                             val target = rowIndex + if (down) 1 else -1
                                                             if (target in catalogs.indices) {
                                                                 scope.launch {
-                                                                    catalogListState.animateScrollToItem(target)
-                                                                    delay(100)
+                                                                    catalogListState.scrollToItem(target)
+                                                                    delay(65)
                                                                     runCatching { rowFocusRequesters[target].requestFocus() }
                                                                 }
                                                                 true
@@ -553,8 +554,8 @@ private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Row(
         Modifier.clip(RoundedCornerShape(50))
-            .background(if (focused) Color.White.copy(alpha = .20f) else Glass)
-            .border(if (focused) 2.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .18f), RoundedCornerShape(50))
+            .background(if (focused) Brush.horizontalGradient(listOf(Color(0x665E6B91), Color(0x553B4260))) else Brush.horizontalGradient(listOf(Color(0xAA30384B), Color(0x88171D2A))))
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB9AEFF) else Color.White.copy(alpha = .24f), RoundedCornerShape(50))
             .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
             .padding(horizontal = 13.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -571,8 +572,8 @@ private fun RailNavItem(label: String, icon: String, modifier: Modifier = Modifi
     val width by animateDpAsState(if (focused) 150.dp else 48.dp, animationSpec = tween(260, easing = FastOutSlowInEasing), label = "railWidth")
     Row(modifier.width(width).height(50.dp)
         .clip(RoundedCornerShape(17.dp))
-        .background(if (focused) Color.White.copy(alpha = .20f) else Color(0xB31C2230))
-        .border(if (focused) 2.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .14f), RoundedCornerShape(17.dp))
+        .background(if (focused) Brush.horizontalGradient(listOf(Color(0x775F6A91), Color(0x553B4260))) else Brush.horizontalGradient(listOf(Color(0xCC30384B), Color(0xAA171D2A))))
+        .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFB9AEFF) else Color.White.copy(alpha = .22f), RoundedCornerShape(17.dp))
         .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(icon, color = Color.White, fontSize = 21.sp)
@@ -592,8 +593,9 @@ private fun MetaChip(value: String) {
 
 @Composable
 private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Glass)
-        .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(18.dp)), content = content)
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(Color(0xCC343B50), Color(0xB31D2434), Color(0xAA111722))))
+        .border(1.dp, Color.White.copy(alpha = .28f), RoundedCornerShape(18.dp))
+        .shadow(18.dp, RoundedCornerShape(18.dp)), content = content)
 }
 
 @Composable
@@ -701,8 +703,9 @@ private fun VideoScreen(activity: ComponentActivity, url: String, onExit: () -> 
             LaunchedEffect(controlsVisible) { if (controlsVisible) runCatching { seekRequester.requestFocus() } }
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
-                    .clip(RoundedCornerShape(24.dp)).background(Glass)
-                    .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(Color(0xDD343B50), Color(0xCC1D2434), Color(0xBB111722))))
+                    .border(1.dp, Color.White.copy(alpha = .30f), RoundedCornerShape(24.dp))
+                    .shadow(24.dp, RoundedCornerShape(24.dp))
                     .padding(horizontal = 24.dp, vertical = 18.dp)
             ) {
                 Slider(
