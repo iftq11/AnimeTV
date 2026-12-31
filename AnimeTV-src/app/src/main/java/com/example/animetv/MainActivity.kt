@@ -403,22 +403,30 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             Spacer(Modifier.height(6.dp))
                             if (previewItem != null) {
                                 val preview = previewDetails?.item ?: previewItem!!
-                                Box(Modifier.fillMaxWidth().height(218.dp).clip(RoundedCornerShape(20.dp))) {
+                                Box(Modifier.fillMaxWidth().height(252.dp).clip(RoundedCornerShape(26.dp))) {
                                     AsyncImage(model = preview.background ?: preview.poster, contentDescription = null,
                                         modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                                        listOf(Color.Transparent, Color(0x99080A10), Color(0xFF080A10)))))
-                                    Row(Modifier.fillMaxSize().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.width(420.dp)) {
-                                            Text(preview.name, color = Color.White, fontSize = 24.sp, maxLines = 1)
-                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(Color.Transparent, Color(0x66080A10), Color(0xCC080A10), Color(0xFF080A10)))))
+                                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Transparent, Color(0x99080A10)))))
+                                    Row(Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 22.dp),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.widthIn(max = 470.dp).fillMaxWidth(.58f),
+                                            horizontalAlignment = Alignment.End) {
+                                            Text(preview.name, color = Color.White, fontSize = 29.sp,
+                                                lineHeight = 34.sp, maxLines = 2, textAlign = TextAlign.End,
+                                                modifier = Modifier.fillMaxWidth())
+                                            Spacer(Modifier.height(10.dp))
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                                                 previewDetails?.year?.let { MetaChip(it) }
                                                 previewDetails?.runtime?.let { MetaChip(it) }
                                                 previewDetails?.imdbRating?.let { MetaChip("★ $it") }
                                             }
-                                            Spacer(Modifier.height(8.dp))
+                                            Spacer(Modifier.height(10.dp))
                                             Text(preview.description ?: "لا يوجد ملخص متاح حالياً", color = Color(0xFFE7E7EE),
-                                                fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3)
+                                                fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3,
+                                                textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                                         }
                                         Spacer(Modifier.weight(1f))
                                     }
@@ -678,11 +686,12 @@ private fun EpisodeCard(episode: Episode, selected: Boolean, onClick: () -> Unit
 private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, posterWidth: Float,
     focusRequester: FocusRequester? = null, onMoveVertical: (Boolean) -> Boolean = { false }, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (focused) 1.065f else 1f, animationSpec = tween(190, easing = FastOutSlowInEasing), label = "posterFocusScale")
+    val scale by animateFloatAsState(if (focused) 1.075f else 1f,
+        animationSpec = tween(210, easing = FastOutSlowInEasing), label = "posterFocusScale")
     val focusModifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
     Column(Modifier.width(posterWidth.dp).then(focusModifier)
         .graphicsLayer { scaleX = scale; scaleY = scale }
-        .shadow(if (focused) 26.dp else 5.dp, RoundedCornerShape(16.dp))
+        .shadow(if (focused) 30.dp else 4.dp, RoundedCornerShape(18.dp))
         .onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) onMoveVertical(true)
             else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) onMoveVertical(false)
@@ -690,21 +699,27 @@ private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, poster
         }.onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
         .clickable(onClick = onClick).focusable()) {
         Box(Modifier.fillMaxWidth().height((posterWidth * 1.41f).dp)
-            .clip(RoundedCornerShape(14.dp)).background(Panel)
+            .clip(RoundedCornerShape(17.dp)).background(Panel)
             .border(if (focused) 2.dp else 1.dp,
-                if (focused) Color.White.copy(alpha = .92f) else Color.White.copy(alpha = .18f),
-                RoundedCornerShape(14.dp))) {
-            AsyncImage(model = item.poster, contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (focused) Color.White.copy(alpha = .96f) else Color.White.copy(alpha = .12f),
+                RoundedCornerShape(17.dp))) {
+            AsyncImage(model = item.poster, contentDescription = item.name,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (item.poster.isNullOrBlank()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(item.name, color = Color.White, maxLines = 3)
             }
-            if (focused) Box(Modifier.fillMaxWidth().height(54.dp).align(Alignment.TopCenter)
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .24f), Color.Transparent))))
+            Box(Modifier.fillMaxWidth().height(74.dp).align(Alignment.BottomCenter)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .32f)))))
+            if (focused) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = .16f), Color.Transparent, Color.Black.copy(alpha = .12f)))))
+            }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(9.dp))
         Text(item.name, color = if (focused) Color.White else Color(0xFFE2E5EE),
-            maxLines = 2, fontSize = 13.sp, lineHeight = 17.sp,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp))
+            maxLines = 2, fontSize = 14.sp, lineHeight = 18.sp,
+            fontWeight = if (focused) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
+            textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp))
     }
 }
 @Composable
