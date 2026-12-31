@@ -87,6 +87,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var navExpanded by remember { mutableStateOf(false) }
     val navFocusRequester = remember { FocusRequester() }
     val emptyAddFocusRequester = remember { FocusRequester() }
+    var busy by remember { mutableStateOf(false) }
     LaunchedEffect(navExpanded) { if (navExpanded) runCatching { navFocusRequester.requestFocus() } }
     LaunchedEffect(addons.isEmpty(), busy, selected) {
         if (addons.isEmpty() && !busy && selected == null) {
@@ -96,7 +97,6 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     }
     var showSources by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("أضف رابط إضافة Stremio لعرض الأفلام والمسلسلات") }
     var search by remember { mutableStateOf("") }
     var activeEpisode by remember { mutableStateOf<Episode?>(null) }
@@ -334,7 +334,6 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         }
                                     }
                                 }
-                            } else {
                             } else {
                             Spacer(Modifier.height(6.dp))
                             if (previewItem != null) {
