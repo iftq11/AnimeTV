@@ -323,8 +323,10 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             }
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(if (busy) "جارٍ الاتصال…" else "Stremio compatible", color = Color(0xFF777B8C), fontSize = 10.sp)
+                    if (selected == null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(if (busy) "جارٍ الاتصال…" else "Stremio compatible", color = Color(0xFF777B8C), fontSize = 10.sp)
+                    }
                 }
             }
             if (selected == null && playingUrl == null) {
