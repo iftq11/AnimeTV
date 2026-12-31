@@ -29,7 +29,10 @@ data class MetaDetails(
 
 object AddonRepository {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+        .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+        .callTimeout(25, TimeUnit.SECONDS)
+        .build()
+    private val metaCache = java.util.concurrent.ConcurrentHashMap<String, MetaDetails>()
 
     private fun normalizeManifestUrl(raw: String): String {
         val value = raw.trim()
@@ -82,6 +85,8 @@ object AddonRepository {
     }
 
     suspend fun loadMeta(item: MediaItem): MetaDetails = withContext(Dispatchers.IO) {
+        val cacheKey = "${item.type}|${item.id}"
+        metaCache[cacheKey]?.let { return@withContext it }
         val candidates = (AddonStore.all().map { it.manifestUrl.substringBeforeLast("/") } + item.addonBase).distinct()
         var parsed: JSONObject? = null
         var lastError: Throwable? = null
@@ -114,7 +119,7 @@ object AddonRepository {
         val year = Regex("\\d{4}").find(release)?.value
         val runtime = meta.optString("runtime").takeIf { it.isNotBlank() && it != "null" }
         val rating = meta.optString("imdbRating").takeIf { it.isNotBlank() && it != "null" }
-        MetaDetails(full, episodes, year, runtime, rating)
+        MetaDetails(full, episodes, year, runtime, rating).also { metaCache[cacheKey] = it }
     }
 
     suspend fun loadStreams(item: MediaItem, episodeId: String? = null): List<StreamItem> = withContext(Dispatchers.IO) {
