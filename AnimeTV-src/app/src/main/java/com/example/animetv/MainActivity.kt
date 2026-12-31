@@ -180,7 +180,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             Spacer(Modifier.height(14.dp))
                             GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
                                 Text("تحديث التطبيق", color = Color.White, fontSize = 21.sp)
-                                Text("الإصدار الحالي 0.5.0. افتح صفحة الإصدارات لتحميل أحدث APK عند توفره.", color = Color.LightGray, fontSize = 13.sp)
+                                Text("الإصدار الحالي 0.6.0. افتح صفحة الإصدارات لتحميل أحدث APK عند توفره.", color = Color.LightGray, fontSize = 13.sp)
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = {
                                     runCatching {
