@@ -300,12 +300,12 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     }
                                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                                         listOf(Color.Black.copy(alpha = .12f), Color.Black.copy(alpha = .42f), Color.Black.copy(alpha = .88f), Bg))))
-                                    Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(720.dp)
+                                    Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).fillMaxHeight().width(720.dp)
                                         .background(Brush.horizontalGradient(listOf(
                                             Color.Transparent, Color.Black.copy(alpha = .34f),
                                             Color.Black.copy(alpha = .72f), Color.Black.copy(alpha = .90f)))))
                                 }
-                                Column(Modifier.align(Alignment.CenterEnd).widthIn(max = 820.dp).fillMaxWidth(.72f)
+                                Column(Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).widthIn(max = 820.dp).fillMaxWidth(.72f)
                                     .padding(horizontal = 34.dp, vertical = 28.dp),
                                     verticalArrangement = Arrangement.Center,
                                     horizontalAlignment = Alignment.End) {
