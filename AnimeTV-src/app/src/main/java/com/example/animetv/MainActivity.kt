@@ -143,7 +143,15 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                     }
                     Spacer(Modifier.height(14.dp))
                     when {
-                        showSearch -> {\n                            Text("البحث", color = Color.White, fontSize = 30.sp)\n                            Spacer(Modifier.height(12.dp))\n                            OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true, label = { Text("ابحث عن فيلم أو مسلسل") }, modifier = Modifier.fillMaxWidth())\n                            Spacer(Modifier.height(12.dp))\n                            Text("تظهر النتائج من الكتالوجات المحمّلة في الصفحة الرئيسية.", color = Color.LightGray, fontSize = 13.sp)\n                        }\n                        showSettings -> {
+                        showSearch -> {\n                            Text("البحث", color = Color.White, fontSize = 30.sp)\n                            Spacer(Modifier.height(12.dp))\n                            OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true, label = { Text("ابحث عن فيلم أو مسلسل") }, modifier = Modifier.fillMaxWidth())\n                            Spacer(Modifier.height(12.dp))\n                            Text("تظهر النتائج من الكتالوجات المحمّلة في الصفحة الرئيسية.", color = Color.LightGray, fontSize = 13.sp)\n                        }\n                        showSearch -> {
+                            Text("البحث", color = Color.White, fontSize = 30.sp)
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true,
+                                label = { Text("ابحث عن فيلم أو مسلسل") }, modifier = Modifier.fillMaxWidth())
+                            Spacer(Modifier.height(12.dp))
+                            Text("اكتب الاسم، ثم ارجع للكتالوجات لاختيار النتيجة.", color = Color.LightGray, fontSize = 13.sp)
+                        }
+                        showSettings -> {
                             Text("الإعدادات", color = Color.White, fontSize = 30.sp)
                             Spacer(Modifier.height(18.dp))
                             GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
