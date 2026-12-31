@@ -307,7 +307,21 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             }
                         }
                         else -> {
-                            if (message.isNotBlank() && catalogs.isEmpty()) Text(message, color = Color.LightGray, fontSize = 13.sp)
+                                            if (addons.isEmpty()) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    GlassCard(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(24.dp)) {
+                                        Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text("مرحبًا بك في Anime TV", color = Color.White, fontSize = 25.sp)
+                                            Spacer(Modifier.height(12.dp))
+                                            Text("ما فيه إضافات مثبتة حاليًا. أضف إضافة عشان تظهر لك الأفلام والمسلسلات والحلقات.", color = Color.LightGray, fontSize = 15.sp, lineHeight = 22.sp)
+                                            Spacer(Modifier.height(20.dp))
+                                            Button(onClick = { showAdd = true; navExpanded = false }, modifier = Modifier.width(190.dp).height(48.dp)) {
+                                                Text("إضافة إضافات")
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
                             Spacer(Modifier.height(6.dp))
                             if (previewItem != null) {
                                 val preview = previewDetails?.item ?: previewItem!!
@@ -334,7 +348,9 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 Spacer(Modifier.height(12.dp))
                             }
                             if (catalogs.isEmpty()) {
-                                Text("لا توجد كتالوجات بعد. أضف إضافة متوافقة مع Stremio.", color = Color.Gray)
+                                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                    Text("الإضافات المثبتة ما توفر كتالوجات للعرض.", color = Color.Gray, fontSize = 15.sp)
+                                }
                             } else {
                                 LazyColumn(Modifier.weight(1f).fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                                     items(catalogs.flatMap { catalog -> listOf(catalog to 0, catalog to 20, catalog to 40) }) { (catalog, skip) ->
@@ -368,6 +384,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     }
                                 }
                             }
+                            }
                         }
                     }
                     if (selected == null) {
@@ -386,8 +403,6 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                         RailNavItem("الإضافات", "◇") { showAdd = true; showSettings = false; showSearch = false }
                     }
                 }
-                if (!navExpanded) Box(Modifier.align(Alignment.CenterEnd).width(5.dp).height(110.dp)
-                    .clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .16f)))
             }
             if (showSources) {
                 AlertDialog(onDismissRequest = { showSources = false }, containerColor = Color(0xF21B2030),
