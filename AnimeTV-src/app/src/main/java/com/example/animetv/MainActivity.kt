@@ -52,8 +52,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem as PlayerMediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
@@ -575,8 +578,9 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
             or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
         onDispose { decor.systemUiVisibility = previous }
     }
+    val trackSelector = remember(url) { DefaultTrackSelector(activity) }
     val player = remember(url) {
-        ExoPlayer.Builder(activity).build().apply {
+        ExoPlayer.Builder(activity).setTrackSelector(trackSelector).build().apply {
             setMediaItem(PlayerMediaItem.fromUri(Uri.parse(url)))
             prepare()
             playWhenReady = true
@@ -633,6 +637,12 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
                     Button(onClick = { player.playWhenReady = !player.isPlaying; controlsVisible = true }) {
                         Text(if (player.isPlaying) "إيقاف مؤقت" else "تشغيل")
                     }
+                    TextButton(onClick = {
+                        TrackSelectionDialogBuilder(activity, "مسار الصوت", player, C.TRACK_TYPE_AUDIO).build().show()
+                    }) { Text("الصوت", color = Color.White) }
+                    TextButton(onClick = {
+                        TrackSelectionDialogBuilder(activity, "الترجمة", player, C.TRACK_TYPE_TEXT).build().show()
+                    }) { Text("الترجمة", color = Color.White) }
                     Spacer(Modifier.weight(1f))
                     Text("${formatTime(position)} / ${formatTime(duration)}", color = Color.White, fontSize = 13.sp)
                 }
