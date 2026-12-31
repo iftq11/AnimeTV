@@ -35,6 +35,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -78,6 +84,9 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var showAdd by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
+    var navExpanded by remember { mutableStateOf(false) }
+    val navFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(navExpanded) { if (navExpanded) runCatching { navFocusRequester.requestFocus() } }
     var showSources by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -145,17 +154,23 @@ private fun AnimeTvApp(activity: ComponentActivity) {
             showAdd -> showAdd = false
             showSearch -> showSearch = false
             showSettings -> showSettings = false
+            navExpanded -> navExpanded = false
             selected != null -> { selected = null; details = null; streams = emptyList(); activeEpisode = null }
         }
     }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = Panel, primary = Purple)) {
       CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(Modifier.fillMaxSize().background(Bg)) {
+        Box(Modifier.fillMaxSize().background(Bg).onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && selected == null && !navExpanded && !showAdd) {
+                navExpanded = true
+                true
+            } else false
+        }) {
             if (playingUrl != null) {
                 VideoScreen(activity, playingUrl!!)
             } else {
-                Column(Modifier.fillMaxSize().padding(if (selected != null) 0.dp else 14.dp).padding(horizontal = if (selected != null) 0.dp else 18.dp)) {
+                Column(Modifier.fillMaxSize()) {
                     if (selected == null) {
                         
                     }
@@ -222,7 +237,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             val meta = details?.item ?: item
                             Box(Modifier.fillMaxSize()) {
                                 AnimatedContent(
-                                    targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster,
+                                    targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster ?: item.poster,
                                     transitionSpec = {
                                         (fadeIn(animationSpec = tween(900, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.90f, animationSpec = tween(900, easing = FastOutSlowInEasing))) togetherWith
                                             (fadeOut(animationSpec = tween(420, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 1.025f, animationSpec = tween(420, easing = FastOutSlowInEasing)))
@@ -230,7 +245,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     label = "episodeBackdropExpansion"
                                 ) { backdrop ->
                                     AsyncImage(model = backdrop, contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                        modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }, contentScale = ContentScale.Crop)
                                 }
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
                                 Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Transparent))))
@@ -362,14 +377,17 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                 }
             }
             if (selected == null && playingUrl == null) {
-                Column(Modifier.align(Alignment.CenterStart).padding(start = 2.dp)
-                    .clip(RoundedCornerShape(24.dp)).background(Color(0x001C2230))
-                    .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(24.dp))
-                    .padding(1.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RailNavItem("الإعدادات", "⚙") { showSettings = true; showSearch = false; showAdd = false }
-                    RailNavItem("البحث", "⌕") { showSearch = true; showSettings = false; showAdd = false }
-                    RailNavItem("الإضافات", "◇") { showAdd = true; showSettings = false; showSearch = false }
+                AnimatedVisibility(visible = navExpanded, enter = slideInHorizontally(initialOffsetX = { it }) + fadeIn(), exit = slideOutHorizontally(targetOffsetX = { it }) + fadeOut(), modifier = Modifier.align(Alignment.CenterEnd)) {
+                    Column(Modifier.padding(end = 3.dp).clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xB31C2230)).border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(24.dp))
+                        .padding(5.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        RailNavItem("الإعدادات", "⚙", Modifier.focusRequester(navFocusRequester)) { showSettings = true; showSearch = false; showAdd = false }
+                        RailNavItem("البحث", "⌕") { showSearch = true; showSettings = false; showAdd = false }
+                        RailNavItem("الإضافات", "◇") { showAdd = true; showSettings = false; showSearch = false }
+                    }
                 }
+                if (!navExpanded) Box(Modifier.align(Alignment.CenterEnd).width(5.dp).height(110.dp)
+                    .clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .16f)))
             }
             if (showSources) {
                 AlertDialog(onDismissRequest = { showSources = false }, containerColor = Color(0xF21B2030),
@@ -450,10 +468,10 @@ private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RailNavItem(label: String, icon: String, onClick: () -> Unit) {
+private fun RailNavItem(label: String, icon: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val width by animateDpAsState(if (focused) 150.dp else 48.dp, animationSpec = tween(260, easing = FastOutSlowInEasing), label = "railWidth")
-    Row(Modifier.width(width).height(50.dp)
+    Row(modifier.width(width).height(50.dp)
         .clip(RoundedCornerShape(17.dp))
         .background(if (focused) Color.White.copy(alpha = .20f) else Color(0xB31C2230))
         .border(if (focused) 2.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .14f), RoundedCornerShape(17.dp))
