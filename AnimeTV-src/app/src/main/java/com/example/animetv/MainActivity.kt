@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,6 +63,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 
 private val Bg = Color(0xFF080A10)
 private val Panel = Color(0xFF171B27)
@@ -107,6 +110,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var activeEpisode by remember { mutableStateOf<Episode?>(null) }
     var previewItem by remember { mutableStateOf<MediaItem?>(null) }
     var previewDetails by remember { mutableStateOf<MetaDetails?>(null) }
+    var previewLoadJob by remember { mutableStateOf<Job?>(null) }
+    val catalogListState = rememberLazyListState()
     val prefs = remember { activity.getSharedPreferences("anime_tv_ui", android.content.Context.MODE_PRIVATE) }
     var posterWidth by remember { mutableFloatStateOf(prefs.getFloat("poster_width", 145f)) }
     var posterGap by remember { mutableFloatStateOf(prefs.getFloat("poster_gap", 14f)) }
@@ -114,11 +119,21 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     fun refreshAddons() {
         scope.launch {
             busy = true
-            val loaded = AddonStore.urls().mapNotNull { link -> runCatching { AddonRepository.install(link) }.getOrNull() }
-            loaded.forEach(AddonStore::remember)
+            val loaded = mutableListOf<Addon>()
+            val failed = mutableListOf<String>()
+            for (link in AddonStore.urls()) {
+                runCatching { AddonRepository.install(link) }
+                    .onSuccess { addon -> AddonStore.remember(addon); loaded += addon }
+                    .onFailure { failed += (it.message ?: "خطأ غير معروف") }
+            }
             addons = loaded
             catalogs = loaded.flatMap { it.catalogs }
-            message = if (loaded.isEmpty()) "لا توجد إضافات مثبتة — أضف Manifest URL من إدارة الإضافات" else "تم تحميل ${loaded.size} إضافة"
+                .distinctBy { "${it.addonId}|${it.type}|${it.id}" }
+            message = when {
+                loaded.isEmpty() -> "تعذر تحميل الإضافات؛ تحقق من اتصال الإنترنت وروابطها."
+                failed.isNotEmpty() -> "تم تحميل ${loaded.size} إضافة، وتعذر تحميل ${failed.size}: ${failed.first()}"
+                else -> "تم تحميل ${loaded.size} إضافة و${catalogs.size} كتالوج"
+            }
             busy = false
         }
     }
@@ -370,12 +385,15 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     Text("الإضافات المثبتة ما توفر كتالوجات للعرض.", color = Color.Gray, fontSize = 15.sp)
                                 }
                             } else {
-                                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                                    items(catalogs, key = { "${it.addonId}:${it.type}:${it.id}" }) { catalog ->
+                                val rowFocusRequesters = remember(catalogs) { List(catalogs.size) { FocusRequester() } }
+                                LazyColumn(state = catalogListState, modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                                    itemsIndexed(catalogs, key = { _, c -> "${c.addonId}:${c.type}:${c.id}" }) { rowIndex, catalog ->
                                         var rowItems by remember(catalog) { mutableStateOf<List<MediaItem>>(emptyList()) }
                                         var rowError by remember(catalog) { mutableStateOf<String?>(null) }
                                         LaunchedEffect(catalog) {
-                                            runCatching { AddonRepository.loadCatalog(catalog, 0) }.onSuccess { rowItems = it }
+                                            runCatching { AddonRepository.loadCatalog(catalog, 0) }
+                                                .onSuccess { rowItems = it }
                                                 .onFailure { rowError = it.message }
                                         }
                                         val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
@@ -383,21 +401,35 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Text(catalog.name, color = Color.White, fontSize = 20.sp)
                                             Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
                                             Spacer(Modifier.height(9.dp))
-                                            if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
+                                            if (filtered.isEmpty()) Text(rowError ?: "جارٍ تحميل هذا الكتالوج أو لا توجد عناصر فيه", color = Color.Gray)
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(posterGap.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                                itemsIndexed(filtered, key = { _, item -> "${catalog.addonId}:${item.id}" }) { index, item ->
-                                                PosterCard(item, onFocusChange = { focused ->
-                                                    if (focused) atRightEdge = index == 0
-                                                    if (focused && previewItem?.id != item.id) {
-                                                        previewItem = item
-                                                        previewDetails = null
-                                                        scope.launch {
-                                                            val loaded = runCatching { AddonRepository.loadMeta(item) }.getOrNull()
-                                                            if (previewItem?.id == item.id) previewDetails = loaded
+                                                itemsIndexed(filtered, key = { _, item -> "${catalog.addonId}:${catalog.type}:${catalog.id}:${item.id}" }) { itemIndex, item ->
+                                                    PosterCard(item, onFocusChange = { focused ->
+                                                        if (focused) atRightEdge = itemIndex == 0
+                                                        if (focused && previewItem?.id != item.id) {
+                                                            previewItem = item
+                                                            previewDetails = null
+                                                            previewLoadJob?.cancel()
+                                                            previewLoadJob = scope.launch {
+                                                                delay(300)
+                                                                val loaded = runCatching { AddonRepository.loadMeta(item) }.getOrNull()
+                                                                if (previewItem?.id == item.id) previewDetails = loaded
+                                                            }
                                                         }
-                                                    }
-                                                }, posterWidth = posterWidth) { openItem(item) }
-                                            }
+                                                    }, posterWidth = posterWidth,
+                                                        focusRequester = if (itemIndex == 0) rowFocusRequesters[rowIndex] else null,
+                                                        onMoveVertical = { down ->
+                                                            val target = rowIndex + if (down) 1 else -1
+                                                            if (target in catalogs.indices) {
+                                                                scope.launch {
+                                                                    catalogListState.animateScrollToItem(target)
+                                                                    delay(100)
+                                                                    runCatching { rowFocusRequesters[target].requestFocus() }
+                                                                }
+                                                                true
+                                                            } else false
+                                                        }) { openItem(item) }
+                                                }
                                             }
                                         }
                                     }
@@ -424,24 +456,51 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                 }
             }
             if (showSources) {
-                AlertDialog(onDismissRequest = { showSources = false }, containerColor = Color(0xF21B2030),
-                    title = { Text("اختر مصدر التشغيل", color = Color.White) },
-                    text = {
-                        if (streams.isEmpty()) Text("ما فيه مصادر متاحة حالياً", color = Color.LightGray)
-                        else LazyColumn(Modifier.heightIn(max = 330.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(streams) { stream ->
-                                GlassCard(Modifier.fillMaxWidth().clickable {
-                                    if (stream.url != null) playingUrl = stream.url
-                                    else if (stream.externalUrl != null) activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(stream.externalUrl)))
-                                    showSources = false
-                                }.padding(12.dp)) {
-                                    Text(stream.name, color = Color.White)
-                                    Text(stream.title, color = Color.LightGray, fontSize = 12.sp)
+                androidx.compose.ui.window.Dialog(onDismissRequest = { showSources = false },
+                    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                    Column(Modifier.fillMaxWidth(.82f).heightIn(max = 560.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Brush.verticalGradient(listOf(Color(0xAA34394B), Color(0x9940475B), Color(0xAA111722))))
+                        .border(1.dp, Color.White.copy(alpha = .30f), RoundedCornerShape(28.dp))
+                        .padding(22.dp)) {
+                        Text("اختر مصدر التشغيل", color = Color.White, fontSize = 25.sp)
+                        Text("${streams.size} مصدر متاح", color = Color.White.copy(alpha = .65f), fontSize = 13.sp)
+                        Spacer(Modifier.height(16.dp))
+                        if (streams.isEmpty()) {
+                            Text("ما فيه مصادر متاحة حالياً", color = Color.LightGray)
+                        } else {
+                            LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                itemsIndexed(streams) { index, stream ->
+                                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                        .background(Color.White.copy(alpha = .075f))
+                                        .border(1.dp, Color.White.copy(alpha = .17f), RoundedCornerShape(18.dp))
+                                        .clickable {
+                                            when {
+                                                stream.url != null -> { playingUrl = stream.url; showSources = false }
+                                                stream.externalUrl != null -> {
+                                                    activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(stream.externalUrl)))
+                                                    showSources = false
+                                                }
+                                                else -> message = "هذا المصدر يعرض معلومات فقط ولا يحتوي رابط تشغيل مباشر يدعمه التطبيق."
+                                            }
+                                        }.padding(15.dp)) {
+                                        Text(stream.name.ifBlank { "مصدر ${index + 1}" }, color = Color.White, fontSize = 16.sp)
+                                        if (stream.title.isNotBlank()) Text(stream.title, color = Color.White.copy(alpha = .88f), fontSize = 13.sp)
+                                        if (!stream.description.isNullOrBlank()) Text(stream.description, color = Color.White.copy(alpha = .68f),
+                                            fontSize = 12.sp, lineHeight = 17.sp)
+                                        if (stream.url == null && stream.externalUrl == null)
+                                            Text("غير قابل للتشغيل مباشرة داخل التطبيق", color = Color(0xFFFFD28A), fontSize = 11.sp)
+                                    }
                                 }
                             }
                         }
-                    },
-                    confirmButton = { TextButton(onClick = { showSources = false }) { Text("إغلاق") } })
+                        Spacer(Modifier.height(14.dp))
+                        TextButton(onClick = { showSources = false }, modifier = Modifier.align(Alignment.End)) {
+                            Text("إغلاق", color = Color.White)
+                        }
+                    }
+                }
             }
             if (showAdd) {
                 AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("إضافة مصدر") },
@@ -554,9 +613,16 @@ private fun EpisodeCard(episode: Episode, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, posterWidth: Float, onClick: () -> Unit) {
+private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, posterWidth: Float,
+    focusRequester: FocusRequester? = null, onMoveVertical: (Boolean) -> Boolean = { false }, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.width(posterWidth.dp).onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
+    val focusModifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
+    Column(Modifier.width(posterWidth.dp).then(focusModifier)
+        .onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionDown) onMoveVertical(true)
+            else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) onMoveVertical(false)
+            else false
+        }.onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
         .clip(RoundedCornerShape(14.dp))
         .border(if (focused) 3.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
         .clickable(onClick = onClick).focusable()) {
