@@ -17,7 +17,7 @@ data class MediaItem(
     val id: String, val type: String, val name: String, val poster: String?,
     val background: String?, val description: String?, val addonBase: String
 )
-data class StreamItem(val name: String, val title: String, val url: String?, val externalUrl: String?)
+data class StreamItem(val name: String, val title: String, val description: String?, val url: String?, val externalUrl: String?, val infoHash: String? = null)
 data class Episode(val id: String, val title: String, val season: Int?, val number: Int?, val released: String?, val thumbnail: String?)
 data class MetaDetails(
     val item: MediaItem,
@@ -132,14 +132,17 @@ object AddonRepository {
                     val stream = array.optJSONObject(i) ?: continue
                     val direct = stream.optString("url").httpOrNull()
                     val external = stream.optString("externalUrl").httpOrNull()
-                    if (direct != null || external != null) {
-                        results += StreamItem(stream.optString("name").ifBlank { "مصدر ${i + 1}" },
-                            stream.optString("title").ifBlank { stream.optString("name") }, direct, external)
+                    val name = stream.optString("name").ifBlank { "مصدر ${i + 1}" }
+                    val title = stream.optString("title")
+                    val description = stream.optString("description").takeIf { it.isNotBlank() }
+                    val infoHash = stream.optString("infoHash").takeIf { it.isNotBlank() }
+                    if (direct != null || external != null || infoHash != null || title.isNotBlank() || description != null) {
+                        results += StreamItem(name, title, description, direct, external, infoHash)
                     }
                 }
             } catch (_: Throwable) { }
         }
-        results.distinctBy { it.url ?: it.externalUrl ?: it.title }
+        results
     }
 
     private fun String?.httpOrNull(): String? = this?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
