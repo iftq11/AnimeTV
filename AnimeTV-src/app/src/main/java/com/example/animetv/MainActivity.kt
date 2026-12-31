@@ -322,16 +322,16 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 Text("لا توجد كتالوجات بعد. أضف إضافة متوافقة مع Stremio.", color = Color.Gray)
                             } else {
                                 LazyColumn(Modifier.weight(1f).fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                                    items(catalogs) { catalog ->
-                                        var rowItems by remember(catalog) { mutableStateOf<List<MediaItem>>(emptyList()) }
-                                        var rowError by remember(catalog) { mutableStateOf<String?>(null) }
-                                        LaunchedEffect(catalog) {
-                                            runCatching { AddonRepository.loadCatalog(catalog) }.onSuccess { rowItems = it }
+                                    items(catalogs.flatMap { catalog -> listOf(catalog to 0, catalog to 20, catalog to 40) }) { (catalog, skip) ->
+                                        var rowItems by remember(catalog, skip) { mutableStateOf<List<MediaItem>>(emptyList()) }
+                                        var rowError by remember(catalog, skip) { mutableStateOf<String?>(null) }
+                                        LaunchedEffect(catalog, skip) {
+                                            runCatching { AddonRepository.loadCatalog(catalog, skip) }.onSuccess { rowItems = it }
                                                 .onFailure { rowError = it.message }
                                         }
                                         val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
                                         Column {
-                                            Text(catalog.name, color = Color.White, fontSize = 20.sp)
+                                            Text(if (skip == 0) catalog.name else "${catalog.name} • المزيد", color = Color.White, fontSize = 20.sp)
                                             Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
                                             Spacer(Modifier.height(9.dp))
                                             if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
