@@ -14,6 +14,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +86,9 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var activeEpisode by remember { mutableStateOf<Episode?>(null) }
     var previewItem by remember { mutableStateOf<MediaItem?>(null) }
     var previewDetails by remember { mutableStateOf<MetaDetails?>(null) }
+    val prefs = remember { activity.getSharedPreferences("anime_tv_ui", android.content.Context.MODE_PRIVATE) }
+    var posterWidth by remember { mutableFloatStateOf(prefs.getFloat("poster_width", 145f)) }
+    var posterGap by remember { mutableFloatStateOf(prefs.getFloat("poster_gap", 14f)) }
 
     fun refreshAddons() {
         scope.launch {
@@ -136,6 +141,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
         when {
             playingUrl != null -> playingUrl = null
             showSources -> showSources = false
+            activeEpisode != null -> { activeEpisode = null; streams = emptyList() }
             showAdd -> showAdd = false
             showSearch -> showSearch = false
             showSettings -> showSettings = false
@@ -149,7 +155,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
             if (playingUrl != null) {
                 VideoScreen(activity, playingUrl!!)
             } else {
-                Column(Modifier.fillMaxSize().padding(if (selected != null) 0.dp else 20.dp).padding(horizontal = if (selected != null) 0.dp else 42.dp)) {
+                Column(Modifier.fillMaxSize().padding(if (selected != null) 0.dp else 14.dp).padding(horizontal = if (selected != null) 0.dp else 18.dp)) {
                     if (selected == null) {
                         
                     }
@@ -191,6 +197,16 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             }
                             Spacer(Modifier.height(14.dp))
                             GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
+                                Text("حجم البوسترات", color = Color.White, fontSize = 20.sp)
+                                Text("تحكم بعرض البوستر والمسافة بين البوسترات.", color = Color.LightGray, fontSize = 13.sp)
+                                Spacer(Modifier.height(12.dp))
+                                Text("عرض البوستر: \${posterWidth.toInt()}", color = Color.White, fontSize = 13.sp)
+                                Slider(value = posterWidth, onValueChange = { posterWidth = it; prefs.edit().putFloat("poster_width", it).apply() }, valueRange = 110f..210f)
+                                Text("المسافة بين البوسترات: \${posterGap.toInt()}", color = Color.White, fontSize = 13.sp)
+                                Slider(value = posterGap, onValueChange = { posterGap = it; prefs.edit().putFloat("poster_gap", it).apply() }, valueRange = 6f..30f)
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
                                 Text("تحديث التطبيق", color = Color.White, fontSize = 21.sp)
                                 Text("الإصدار الحالي 0.8.0. افتح صفحة الإصدارات لتحميل أحدث APK عند توفره.", color = Color.LightGray, fontSize = 13.sp)
                                 Spacer(Modifier.height(10.dp))
@@ -208,8 +224,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 AnimatedContent(
                                     targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster,
                                     transitionSpec = {
-                                        (fadeIn(animationSpec = tween(650)) + scaleIn(initialScale = 0.72f, animationSpec = tween(650))) togetherWith
-                                            (fadeOut(animationSpec = tween(260)) + scaleOut(targetScale = 1.04f, animationSpec = tween(260)))
+                                        (fadeIn(animationSpec = tween(900, easing = FastOutSlowInEasing)) + scaleIn(initialScale = 0.90f, animationSpec = tween(900, easing = FastOutSlowInEasing))) togetherWith
+                                            (fadeOut(animationSpec = tween(420, easing = FastOutSlowInEasing)) + scaleOut(targetScale = 1.025f, animationSpec = tween(420, easing = FastOutSlowInEasing)))
                                     },
                                     label = "episodeBackdropExpansion"
                                 ) { backdrop ->
@@ -248,7 +264,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     } else {
                                         Text("الحلقات", color = Color.White, fontSize = 22.sp)
                                     }
-                                    if (item.type == "series") {
+                                    if (item.type == "series" && activeEpisode == null) {
                                         Spacer(Modifier.height(16.dp))
                                         val episodes = details?.episodes.orEmpty()
                                         val seasons = episodes.mapNotNull { it.season }.distinct().sorted()
@@ -262,12 +278,14 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         }
                                         Spacer(Modifier.height(10.dp))
                                         val visibleEpisodes = if (seasons.isEmpty()) episodes else episodes.filter { (it.season ?: chosenSeason) == chosenSeason }
-                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                                             items(visibleEpisodes, key = { it.id }) { ep ->
                                                 val numberedEpisode = if (ep.number == null) ep.copy(number = visibleEpisodes.indexOf(ep) + 1) else ep
-                                                EpisodeCard(numberedEpisode, activeEpisode?.id == ep.id) { loadEpisode(numberedEpisode) }
+                                                EpisodeCard(numberedEpisode, false) { loadEpisode(numberedEpisode) }
                                             }
                                         }
+                                    } else if (item.type == "series" && activeEpisode != null) {
+                                        TextButton(onClick = { activeEpisode = null; streams = emptyList() }) { Text("العودة إلى جميع الحلقات", color = Color.White) }
                                     }
                                 }
                                 if (busy) Text("جارٍ التحميل…", color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp))
@@ -317,7 +335,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
                                             Spacer(Modifier.height(9.dp))
                                             if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
-                                            LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                            LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(posterGap.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                                                 items(filtered, key = { it.id }) { item ->
                                                 PosterCard(item, onFocusChange = { focused ->
                                                     if (focused && previewItem?.id != item.id) {
@@ -328,7 +346,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                                             if (previewItem?.id == item.id) previewDetails = loaded
                                                         }
                                                     }
-                                                }) { openItem(item) }
+                                                }, posterWidth = posterWidth) { openItem(item) }
                                             }
                                             }
                                         }
@@ -344,7 +362,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                 }
             }
             if (selected == null && playingUrl == null) {
-                Column(Modifier.align(Alignment.CenterEnd).padding(end = 2.dp)
+                Column(Modifier.align(Alignment.CenterStart).padding(start = 2.dp)
                     .clip(RoundedCornerShape(24.dp)).background(Color(0x001C2230))
                     .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(24.dp))
                     .padding(1.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -434,14 +452,15 @@ private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
 @Composable
 private fun RailNavItem(label: String, icon: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.width(if (focused) 142.dp else 1.dp).height(48.dp)
-        .clip(RoundedCornerShape(16.dp))
-        .background(if (focused) Color.White.copy(alpha = .20f) else Color.Transparent)
-        .border(if (focused) 2.dp else 0.dp, if (focused) Purple else Color.Transparent, RoundedCornerShape(16.dp))
+    val width by animateDpAsState(if (focused) 150.dp else 48.dp, animationSpec = tween(260, easing = FastOutSlowInEasing), label = "railWidth")
+    Row(Modifier.width(width).height(50.dp)
+        .clip(RoundedCornerShape(17.dp))
+        .background(if (focused) Color.White.copy(alpha = .20f) else Color(0xB31C2230))
+        .border(if (focused) 2.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .14f), RoundedCornerShape(17.dp))
         .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
-        .padding(horizontal = if (focused) 13.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(icon, color = Color.White, fontSize = 21.sp)
         if (focused) {
-            Text(icon, color = Color.White, fontSize = 20.sp)
             Spacer(Modifier.width(10.dp))
             Text(label, color = Color.White, fontSize = 13.sp, maxLines = 1)
         }
@@ -483,13 +502,13 @@ private fun EpisodeCard(episode: Episode, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, onClick: () -> Unit) {
+private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, posterWidth: Float, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.width(145.dp).onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
+    Column(Modifier.width(posterWidth.dp).onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
         .clip(RoundedCornerShape(14.dp))
         .border(if (focused) 3.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
         .clickable(onClick = onClick).focusable()) {
-        Box(Modifier.fillMaxWidth().height(205.dp).background(Panel)) {
+        Box(Modifier.fillMaxWidth().height((posterWidth * 1.41f).dp).background(Panel)) {
             AsyncImage(model = item.poster, contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             if (item.poster.isNullOrBlank()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(item.name, color = Color.White, maxLines = 3)
