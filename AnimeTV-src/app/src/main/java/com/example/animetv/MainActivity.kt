@@ -292,7 +292,7 @@ private fun VideoScreen(activity: ComponentActivity, url: String, onBack: () -> 
     Column(Modifier.fillMaxSize().background(Color.Black)) {
         TextButton(onClick = onBack) { Text("← رجوع") }
         AndroidView(modifier = Modifier.fillMaxSize(),
-            factory = { context -> PlayerView(context).apply { player = player; useController = true } },
+            factory = { context -> PlayerView(context).also { view -> view.player = player; view.useController = true } },
             update = { it.player = player })
     }
 }
