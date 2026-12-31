@@ -2,9 +2,11 @@ package com.example.animetv
 
 import android.net.Uri
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -17,16 +19,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.MediaItem as PlayerMediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -34,6 +37,7 @@ import kotlinx.coroutines.launch
 private val Bg = Color(0xFF080A10)
 private val Panel = Color(0xFF171B27)
 private val Purple = Color(0xFF9585FF)
+private val Glass = Color(0xB31C2230)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,9 +66,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     fun refreshAddons() {
         scope.launch {
             busy = true
-            val loaded = AddonStore.urls().mapNotNull { link ->
-                runCatching { AddonRepository.install(link) }.getOrNull()
-            }
+            val loaded = AddonStore.urls().mapNotNull { link -> runCatching { AddonRepository.install(link) }.getOrNull() }
             loaded.forEach(AddonStore::remember)
             addons = loaded
             catalogs = loaded.flatMap { it.catalogs }
@@ -84,8 +86,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                 .onSuccess { details = it; selected = it.item }
                 .onFailure { message = it.message ?: "تعذر تحميل تفاصيل العمل" }
             if (item.type != "series") {
-                runCatching { AddonRepository.loadStreams(item) }
-                    .onSuccess { streams = it }
+                runCatching { AddonRepository.loadStreams(item) }.onSuccess { streams = it }
                     .onFailure { message = it.message ?: "تعذر جلب المصادر" }
             }
             busy = false
@@ -98,8 +99,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
         streams = emptyList()
         scope.launch {
             busy = true
-            runCatching { AddonRepository.loadStreams(item, episode.id) }
-                .onSuccess { streams = it }
+            runCatching { AddonRepository.loadStreams(item, episode.id) }.onSuccess { streams = it }
                 .onFailure { message = it.message ?: "تعذر جلب مصادر الحلقة" }
             busy = false
         }
@@ -109,120 +109,112 @@ private fun AnimeTvApp(activity: ComponentActivity) {
 
     MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = Panel, primary = Purple)) {
         Box(Modifier.fillMaxSize().background(Bg)) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 22.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ANIME", color = Color.White, fontSize = 28.sp)
-                    Text(" TV", color = Purple, fontSize = 28.sp)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { showAdd = true }) { Text("إدارة الإضافات") }
-                    TextButton(onClick = { refreshAddons() }) { Text("تحديث") }
-                }
-                Spacer(Modifier.height(20.dp))
-                when {
-                    playingUrl != null -> VideoScreen(activity, playingUrl!!) { playingUrl = null }
-                    selected != null -> {
-                        TextButton(onClick = { selected = null; details = null; streams = emptyList(); activeEpisode = null }) { Text("← رجوع") }
-                        val item = selected!!
-                        Row(Modifier.fillMaxWidth().height(220.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                            AsyncImage(model = details?.item?.poster ?: item.poster, contentDescription = item.name,
-                                modifier = Modifier.width(145.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                                Text(details?.item?.name ?: item.name, color = Color.White, fontSize = 28.sp)
-                                Spacer(Modifier.height(8.dp))
-                                Text(details?.item?.description ?: item.description ?: "لا يوجد وصف متاح",
-                                    color = Color.LightGray, maxLines = 5)
-                                if (busy) Text("جارٍ تحميل التفاصيل…", color = Purple)
-                            }
-                        }
-                        Spacer(Modifier.height(18.dp))
-                        if (item.type == "series") {
-                            Text("الحلقات", color = Color.White, fontSize = 21.sp)
-                            val episodes = details?.episodes.orEmpty()
-                            if (episodes.isEmpty()) Text("لم ترجع الإضافة قائمة الحلقات لهذا المسلسل", color = Color.Gray)
-                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(episodes) { ep ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                        .background(if (activeEpisode?.id == ep.id) Color(0xFF29243F) else Panel)
-                                        .clickable { loadEpisode(ep) }.focusable().padding(12.dp),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        AsyncImage(model = ep.thumbnail, contentDescription = null,
-                                            modifier = Modifier.size(76.dp, 48.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                                        Spacer(Modifier.width(14.dp))
-                                        Column {
-                                            Text(ep.title, color = Color.White)
-                                            Text(listOfNotNull(ep.season?.let { "الموسم $it" }, ep.number?.let { "الحلقة $it" }, ep.released).joinToString(" • "),
-                                                color = Color.Gray, fontSize = 12.sp)
+            if (playingUrl != null) {
+                VideoScreen(activity, playingUrl!!) { playingUrl = null }
+            } else {
+                Column(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("ANIME", color = Color.White, fontSize = 28.sp)
+                        Text(" TV", color = Purple, fontSize = 28.sp)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { showAdd = true }) { Text("إدارة الإضافات") }
+                        TextButton(onClick = { refreshAddons() }) { Text("تحديث") }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    when {
+                        selected != null -> {
+                            val item = selected!!
+                            TextButton(onClick = { selected = null; details = null; streams = emptyList(); activeEpisode = null }) { Text("← رجوع") }
+                            val meta = details?.item ?: item
+                            Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(22.dp))) {
+                                AsyncImage(model = meta.background ?: meta.poster, contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Bg.copy(alpha = 0.98f), Bg.copy(alpha = 0.78f), Color.Transparent))))
+                                Row(Modifier.fillMaxSize().padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    AsyncImage(model = meta.poster, contentDescription = meta.name,
+                                        modifier = Modifier.width(145.dp).fillMaxHeight().clip(RoundedCornerShape(14.dp)).border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(14.dp)),
+                                        contentScale = ContentScale.Crop)
+                                    Spacer(Modifier.width(24.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                                        Text(meta.name, color = Color.White, fontSize = 29.sp)
+                                        Spacer(Modifier.height(10.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            details?.year?.let { MetaChip(it) }
+                                            details?.runtime?.let { MetaChip(it) }
+                                            details?.imdbRating?.let { MetaChip("★ IMDb $it") }
                                         }
+                                        Spacer(Modifier.height(10.dp))
+                                        Text(meta.description ?: "لا يوجد ملخص متاح حالياً", color = Color(0xFFE0E1E8), maxLines = 4, fontSize = 14.sp, lineHeight = 20.sp)
+                                        if (busy) Text("جارٍ تحميل التفاصيل…", color = Purple, fontSize = 12.sp)
                                     }
                                 }
                             }
-                        } else {
-                            Text("مصادر المشاهدة", color = Color.White, fontSize = 21.sp)
-                        }
-                        if (streams.isNotEmpty()) {
-                            Text(if (activeEpisode != null) "مصادر الحلقة: ${activeEpisode!!.title}" else "المصادر المتاحة",
-                                color = Purple, fontSize = 15.sp)
-                            LazyColumn(Modifier.weight(if (item.type == "series") 0.7f else 1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                                items(streams) { stream ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp)).background(Panel)
-                                        .clickable {
+                            Spacer(Modifier.height(18.dp))
+                            if (item.type == "series") {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("الحلقات", color = Color.White, fontSize = 22.sp)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("${details?.episodes?.size ?: 0} حلقة", color = Color.Gray, fontSize = 12.sp)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                val episodes = details?.episodes.orEmpty()
+                                if (episodes.isEmpty()) Text("لم ترجع الإضافة قائمة الحلقات لهذا المسلسل", color = Color.Gray)
+                                LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    items(episodes) { ep ->
+                                        EpisodeCard(ep, activeEpisode?.id == ep.id) { loadEpisode(ep) }
+                                    }
+                                }
+                            } else {
+                                Text("مصادر المشاهدة", color = Color.White, fontSize = 21.sp)
+                            }
+                            if (streams.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(if (activeEpisode != null) "مصادر الحلقة: ${activeEpisode!!.title}" else "المصادر المتاحة",
+                                    color = Purple, fontSize = 15.sp)
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    items(streams) { stream ->
+                                        GlassCard(Modifier.width(250.dp).clickable {
                                             if (stream.url != null) playingUrl = stream.url
                                             else message = "هذا المصدر يحتاج فتحاً خارجياً: ${stream.externalUrl ?: "لا يوجد رابط"}"
-                                        }.focusable().padding(13.dp)) {
-                                        Column {
+                                        }.padding(14.dp)) {
                                             Text(stream.name, color = Color.White)
-                                            Text(stream.title, color = Color.LightGray, fontSize = 12.sp)
+                                            Text(stream.title, color = Color.LightGray, fontSize = 12.sp, maxLines = 2)
                                         }
                                     }
                                 }
+                            } else if (!busy && (item.type != "series" || activeEpisode != null)) {
+                                Text("ما فيه مصادر متاحة حالياً من الإضافات المثبتة", color = Color.Gray)
                             }
-                        } else if (!busy && item.type != "series") {
-                            Text("ما فيه مصادر متاحة حالياً من الإضافات المثبتة", color = Color.Gray)
                         }
-                    }
-                    else -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("اكتشف المحتوى", color = Color.White, fontSize = 30.sp)
-                                Text(message, color = Color.LightGray, fontSize = 13.sp)
+                        else -> {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("اكتشف المحتوى", color = Color.White, fontSize = 30.sp)
+                                    Text(message, color = Color.LightGray, fontSize = 13.sp)
+                                }
+                                OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true,
+                                    label = { Text("بحث في الكتالوجات") }, modifier = Modifier.width(260.dp))
                             }
-                            OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true,
-                                label = { Text("بحث في الكتالوجات") }, modifier = Modifier.width(260.dp))
-                        }
-                        Spacer(Modifier.height(20.dp))
-                        if (catalogs.isEmpty()) {
-                            Text("لا توجد كتالوجات بعد. أضف إضافة متوافقة مع Stremio.", color = Color.Gray)
-                        } else {
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                                items(catalogs) { catalog ->
-                                    var rowItems by remember(catalog) { mutableStateOf<List<MediaItem>>(emptyList()) }
-                                    var rowError by remember(catalog) { mutableStateOf<String?>(null) }
-                                    LaunchedEffect(catalog) {
-                                        runCatching { AddonRepository.loadCatalog(catalog) }
-                                            .onSuccess { rowItems = it }
-                                            .onFailure { rowError = it.message }
-                                    }
-                                    val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
-                                    Column {
-                                        Text(catalog.name, color = Color.White, fontSize = 20.sp)
-                                        Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
-                                        Spacer(Modifier.height(10.dp))
-                                        if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
-                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                                            items(filtered) { item ->
-                                                Column(Modifier.width(142.dp).clickable { openItem(item) }.focusable()) {
-                                                    Box(Modifier.size(142.dp, 205.dp).clip(RoundedCornerShape(10.dp)).background(Panel)) {
-                                                        AsyncImage(model = item.poster, contentDescription = item.name,
-                                                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                                        if (item.poster.isNullOrBlank()) {
-                                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                                Text(item.name, color = Color.White, maxLines = 3)
-                                                            }
-                                                        }
-                                                    }
-                                                    Spacer(Modifier.height(6.dp))
-                                                    Text(item.name, color = Color.White, maxLines = 2, fontSize = 13.sp)
-                                                }
+                            Spacer(Modifier.height(18.dp))
+                            if (catalogs.isEmpty()) {
+                                Text("لا توجد كتالوجات بعد. أضف إضافة متوافقة مع Stremio.", color = Color.Gray)
+                            } else {
+                                LazyColumn(verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                                    items(catalogs) { catalog ->
+                                        var rowItems by remember(catalog) { mutableStateOf<List<MediaItem>>(emptyList()) }
+                                        var rowError by remember(catalog) { mutableStateOf<String?>(null) }
+                                        LaunchedEffect(catalog) {
+                                            runCatching { AddonRepository.loadCatalog(catalog) }.onSuccess { rowItems = it }
+                                                .onFailure { rowError = it.message }
+                                        }
+                                        val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
+                                        Column {
+                                            Text(catalog.name, color = Color.White, fontSize = 20.sp)
+                                            Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
+                                            Spacer(Modifier.height(9.dp))
+                                            if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
+                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                                items(filtered) { item -> PosterCard(item) { openItem(item) } }
                                             }
                                         }
                                     }
@@ -230,20 +222,17 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             }
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text(if (busy) "جارٍ الاتصال…" else "ANIME TV  •  Stremio compatible", color = Color(0xFF777B8C), fontSize = 10.sp)
                 }
-                Spacer(Modifier.height(5.dp))
-                Text(if (busy) "جارٍ الاتصال…" else "ANIME TV  •  Stremio compatible",
-                    color = Color(0xFF777B8C), fontSize = 10.sp)
             }
             if (showAdd) {
-                AlertDialog(onDismissRequest = { showAdd = false },
-                    title = { Text("إضافة مصدر") },
+                AlertDialog(onDismissRequest = { showAdd = false }, title = { Text("إضافة مصدر") },
                     text = {
                         Column {
                             Text("أدخل رابط Manifest للإضافة المتوافقة مع Stremio.")
                             Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(value = url, onValueChange = { url = it },
-                                label = { Text("https://…/manifest.json") }, singleLine = true)
+                            OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("https://…/manifest.json") }, singleLine = true)
                             Spacer(Modifier.height(8.dp))
                             addons.forEach { addon ->
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -261,13 +250,11 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                         TextButton(enabled = !busy && url.isNotBlank(), onClick = {
                             scope.launch {
                                 busy = true
-                                runCatching { AddonRepository.install(url) }
-                                    .onSuccess { addon ->
-                                        AddonStore.save(addon); AddonStore.remember(addon)
-                                        addons = AddonStore.all(); catalogs = addons.flatMap { it.catalogs }
-                                        message = "تم تثبيت ${addon.name}"; url = ""; showAdd = false
-                                    }
-                                    .onFailure { message = it.message ?: "تعذر تثبيت الإضافة" }
+                                runCatching { AddonRepository.install(url) }.onSuccess { addon ->
+                                    AddonStore.save(addon); AddonStore.remember(addon)
+                                    addons = AddonStore.all(); catalogs = addons.flatMap { it.catalogs }
+                                    message = "تم تثبيت ${addon.name}"; url = ""; showAdd = false
+                                }.onFailure { message = it.message ?: "تعذر تثبيت الإضافة" }
                                 busy = false
                             }
                         }) { Text("تحقق وثبّت") }
@@ -280,7 +267,67 @@ private fun AnimeTvApp(activity: ComponentActivity) {
 }
 
 @Composable
+private fun MetaChip(value: String) {
+    Text(value, color = Color.White, fontSize = 12.sp,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .16f))
+            .border(1.dp, Color.White.copy(alpha = .22f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp))
+}
+
+@Composable
+private fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.clip(RoundedCornerShape(18.dp)).background(Glass)
+        .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(18.dp)), content = content)
+}
+
+@Composable
+private fun EpisodeCard(episode: Episode, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val highlighted = focused || selected
+    Column(Modifier.width(230.dp).onFocusChanged { focused = it.isFocused }
+        .clip(RoundedCornerShape(16.dp))
+        .background(if (highlighted) Color(0xFF28243D) else Glass)
+        .border(if (highlighted) 3.dp else 1.dp, if (highlighted) Purple else Color.White.copy(alpha = .16f), RoundedCornerShape(16.dp))
+        .clickable(onClick = onClick).focusable().padding(9.dp)) {
+        Box(Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(11.dp)).background(Panel)) {
+            AsyncImage(model = episode.thumbnail, contentDescription = episode.title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = .72f)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(episode.number?.let { "الحلقة $it" } ?: "حلقة", color = Color.White, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(9.dp))
+        Text(episode.title, color = Color.White, fontSize = 14.sp, maxLines = 1)
+        Text(listOfNotNull(episode.season?.let { "الموسم $it" }, episode.released).joinToString(" • "), color = Color.LightGray, fontSize = 11.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun PosterCard(item: MediaItem, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.width(145.dp).onFocusChanged { focused = it.isFocused }
+        .clip(RoundedCornerShape(14.dp))
+        .border(if (focused) 3.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick).focusable()) {
+        Box(Modifier.fillMaxWidth().height(205.dp).background(Panel)) {
+            AsyncImage(model = item.poster, contentDescription = item.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (item.poster.isNullOrBlank()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(item.name, color = Color.White, maxLines = 3)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(item.name, color = Color.White, maxLines = 2, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 3.dp))
+    }
+}
+
+@Composable
 private fun VideoScreen(activity: ComponentActivity, url: String, onBack: () -> Unit) {
+    val decor = activity.window.decorView
+    DisposableEffect(url) {
+        val previous = decor.systemUiVisibility
+        decor.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+        onDispose { decor.systemUiVisibility = previous }
+    }
     val player = remember(url) {
         ExoPlayer.Builder(activity).build().apply {
             setMediaItem(PlayerMediaItem.fromUri(Uri.parse(url)))
@@ -289,10 +336,16 @@ private fun VideoScreen(activity: ComponentActivity, url: String, onBack: () -> 
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
-        TextButton(onClick = onBack) { Text("← رجوع") }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(modifier = Modifier.fillMaxSize(),
-            factory = { context -> PlayerView(context).also { view -> view.player = player; view.useController = true } },
+            factory = { context -> PlayerView(context).also { view ->
+                view.player = player
+                view.useController = true
+                view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+            } },
             update = { it.player = player })
+        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
+            .background(Color.Black.copy(alpha = .45f), RoundedCornerShape(50))) { Text("رجوع", color = Color.White) }
     }
 }
