@@ -124,6 +124,16 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var posterWidth by remember { mutableFloatStateOf(prefs.getFloat("poster_width", 145f)) }
     var posterGap by remember { mutableFloatStateOf(prefs.getFloat("poster_gap", 14f)) }
 
+    val detailEntrance = remember { Animatable(1f) }
+    LaunchedEffect(selected?.id) {
+        if (selected != null) {
+            detailEntrance.snapTo(0f)
+            detailEntrance.animateTo(1f, animationSpec = tween(390, easing = FastOutSlowInEasing))
+        } else {
+            detailEntrance.snapTo(1f)
+        }
+    }
+
     fun refreshAddons() {
         scope.launch {
             busy = true
