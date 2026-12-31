@@ -76,8 +76,18 @@ object AddonRepository {
     }
 
     suspend fun loadMeta(item: MediaItem): MetaDetails = withContext(Dispatchers.IO) {
-        val url = "${item.addonBase}/meta/${item.type}/${item.id}.json"
-        val meta = JSONObject(get(url)).optJSONObject("meta") ?: error("الإضافة لم تُرجع تفاصيل هذا العمل")
+        val candidates = (AddonStore.all().map { it.manifestUrl.substringBeforeLast("/") } +
+            item.addonBase).distinct()
+        var parsed: JSONObject? = null
+        var lastError: Throwable? = null
+        for (base in candidates) {
+            try {
+                val response = JSONObject(get("$base/meta/${item.type}/${item.id}.json"))
+                val candidate = response.optJSONObject("meta")
+                if (candidate != null) { parsed = candidate; break }
+            } catch (t: Throwable) { lastError = t }
+        }
+        val meta = parsed ?: throw (lastError ?: IllegalStateException("لم تُرجع أي إضافة تفاصيل هذا العمل"))
         val full = item.copy(
             name = meta.optString("name").ifBlank { item.name },
             poster = meta.optString("poster").httpOrNull() ?: item.poster,
@@ -100,16 +110,35 @@ object AddonRepository {
 
     suspend fun loadStreams(item: MediaItem, episodeId: String? = null): List<StreamItem> = withContext(Dispatchers.IO) {
         val id = episodeId ?: item.id
-        val url = "${item.addonBase}/stream/${item.type}/$id.json"
-        val array = JSONObject(get(url)).optJSONArray("streams") ?: JSONArray()
-        buildList {
-            for (i in 0 until array.length()) {
-                val s = array.optJSONObject(i) ?: continue
-                add(StreamItem(s.optString("name").ifBlank { "مصدر ${i + 1}" },
-                    s.optString("title").ifBlank { s.optString("name") },
-                    s.optString("url").httpOrNull(), s.optString("externalUrl").httpOrNull()))
+        // Stream providers are commonly separate from catalog providers. Query every installed
+        // add-on that declares stream support, while retaining the catalog provider as fallback.
+        val installed = AddonStore.all().filter { addon ->
+            (addon.resources.isEmpty() || addon.resources.any { it.equals("stream", ignoreCase = true) }) &&
+                (addon.types.isEmpty() || addon.types.any { it.equals(item.type, ignoreCase = true) })
+        }.map { it.manifestUrl.substringBeforeLast("/") }
+        val bases = (installed + item.addonBase).distinct()
+        val results = mutableListOf<StreamItem>()
+        val errors = mutableListOf<String>()
+        for (base in bases) {
+            try {
+                val array = JSONObject(get("$base/stream/${item.type}/$id.json")).optJSONArray("streams") ?: JSONArray()
+                for (i in 0 until array.length()) {
+                    val stream = array.optJSONObject(i) ?: continue
+                    val direct = stream.optString("url").httpOrNull()
+                    val external = stream.optString("externalUrl").httpOrNull()
+                    if (direct != null || external != null) {
+                        results += StreamItem(
+                            stream.optString("name").ifBlank { "مصدر ${i + 1}" },
+                            stream.optString("title").ifBlank { stream.optString("name") },
+                            direct, external
+                        )
+                    }
+                }
+            } catch (t: Throwable) {
+                errors += (t.message ?: "تعذر الاتصال بمصدر")
             }
         }
+        results.distinctBy { it.url ?: it.externalUrl ?: it.title }
     }
 
     private fun String?.httpOrNull(): String? = this?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
