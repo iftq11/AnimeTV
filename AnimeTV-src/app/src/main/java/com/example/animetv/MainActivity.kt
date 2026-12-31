@@ -198,7 +198,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
             } else false
         }) {
             if (playingUrl != null) {
-                VideoScreen(activity, playingUrl!!)
+                VideoScreen(activity, playingUrl!!) { playingUrl = null }
             } else {
                 Column(Modifier.fillMaxSize()) {
                     if (selected == null) {
@@ -275,11 +275,13 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     label = "episodeBackdropExpansion"
                                 ) { backdrop ->
                                     AsyncImage(model = backdrop, contentDescription = null,
-                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 }
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
-                                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color.Black.copy(alpha = .65f), Color.Transparent))))
-                                Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 18.dp)) {
+                                Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(600.dp)
+                                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .58f), Color.Black.copy(alpha = .92f)))))
+                                Column(Modifier.align(Alignment.CenterEnd).width(520.dp).fillMaxHeight()
+                                    .padding(horizontal = 30.dp, vertical = 18.dp)) {
                                     Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White, fontSize = 13.sp)
                                     Spacer(Modifier.weight(1f))
                                     Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp)
@@ -398,8 +400,11 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         }
                                         val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
                                         Column {
-                                            Text(catalog.name, color = Color.White, fontSize = 20.sp)
-                                            Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
+                                            Text(catalog.name, color = Color.White, fontSize = 20.sp, maxLines = 3,
+                                                softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Visible,
+                                                modifier = Modifier.fillMaxWidth())
+                                            Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp, maxLines = 2,
+                                                softWrap = true, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
                                             Spacer(Modifier.height(9.dp))
                                             if (filtered.isEmpty()) Text(rowError ?: "جارٍ تحميل هذا الكتالوج أو لا توجد عناصر فيه", color = Color.Gray)
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(posterGap.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
@@ -638,7 +643,7 @@ private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, poster
 }
 
 @Composable
-private fun VideoScreen(activity: ComponentActivity, url: String) {
+private fun VideoScreen(activity: ComponentActivity, url: String, onExit: () -> Unit) {
     val decor = activity.window.decorView
     DisposableEffect(url) {
         val previous = decor.systemUiVisibility
@@ -657,7 +662,9 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
     }
     DisposableEffect(player) { onDispose { player.release() } }
     var controlsVisible by remember { mutableStateOf(true) }
-    BackHandler(enabled = true) { controlsVisible = false }
+    BackHandler(enabled = true) {
+        if (controlsVisible) controlsVisible = false else onExit()
+    }
     val seekRequester = remember { FocusRequester() }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
