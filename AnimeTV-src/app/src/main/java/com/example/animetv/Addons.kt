@@ -33,6 +33,7 @@ object AddonRepository {
         .callTimeout(25, TimeUnit.SECONDS)
         .build()
     private val metaCache = java.util.concurrent.ConcurrentHashMap<String, MetaDetails>()
+    private val catalogCache = java.util.concurrent.ConcurrentHashMap<String, List<MediaItem>>()
 
     private fun normalizeManifestUrl(raw: String): String {
         val value = raw.trim()
@@ -68,6 +69,8 @@ object AddonRepository {
     }
 
     suspend fun loadCatalog(catalog: Catalog, skip: Int = 0): List<MediaItem> = withContext(Dispatchers.IO) {
+        val cacheKey = "${catalog.addonId}|${catalog.type}|${catalog.id}|${skip.coerceAtLeast(0)}"
+        catalogCache[cacheKey]?.let { return@withContext it }
         val addon = AddonStore.findById(catalog.addonId) ?: error("الإضافة غير موجودة")
         val base = addon.manifestUrl.substringBeforeLast("/")
         val url = "$base/catalog/${catalog.type}/${catalog.id}.json?skip=${skip.coerceAtLeast(0)}"
@@ -81,7 +84,7 @@ object AddonRepository {
                     m.optString("poster").httpOrNull(), m.optString("background").httpOrNull(),
                     m.optString("description").takeIf { it.isNotBlank() }, base))
             }
-        }
+        }.also { catalogCache[cacheKey] = it }
     }
 
     suspend fun loadMeta(item: MediaItem): MetaDetails = withContext(Dispatchers.IO) {
