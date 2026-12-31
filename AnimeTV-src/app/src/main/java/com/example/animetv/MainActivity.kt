@@ -42,6 +42,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
@@ -113,6 +117,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var message by remember { mutableStateOf("أضف رابط إضافة Stremio لعرض الأفلام والمسلسلات") }
     var search by remember { mutableStateOf("") }
     var activeEpisode by remember { mutableStateOf<Episode?>(null) }
+    var episodeCardBounds by remember { mutableStateOf(Rect.Zero) }
+    val episodeReveal = remember { Animatable(1f) }
     var previewItem by remember { mutableStateOf<MediaItem?>(null) }
     var previewDetails by remember { mutableStateOf<MetaDetails?>(null) }
     var previewLoadJob by remember { mutableStateOf<Job?>(null) }
@@ -178,6 +184,10 @@ private fun AnimeTvApp(activity: ComponentActivity) {
         val item = selected ?: return
         activeEpisode = episode
         streams = emptyList()
+        scope.launch {
+            episodeReveal.snapTo(0f)
+            episodeReveal.animateTo(1f, animationSpec = tween(430, easing = FastOutSlowInEasing))
+        }
         showSources = false
         scope.launch {
             kotlinx.coroutines.delay(520)
@@ -298,6 +308,20 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         AsyncImage(model = backdrop, contentDescription = null,
                                             modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     }
+                                    if (activeEpisode != null && episodeReveal.value < .999f && episodeCardBounds.width > 0f) {
+                                        AsyncImage(model = activeEpisode?.thumbnail, contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                                val p = episodeReveal.value
+                                                val startW = (episodeCardBounds.width / size.width).coerceIn(.01f, 1f)
+                                                val startH = (episodeCardBounds.height / size.height).coerceIn(.01f, 1f)
+                                                scaleX = startW + (1f - startW) * p
+                                                scaleY = startH + (1f - startH) * p
+                                                translationX = episodeCardBounds.left * (1f - p)
+                                                translationY = episodeCardBounds.top * (1f - p)
+                                                transformOrigin = TransformOrigin(0f, 0f)
+                                            })
+                                    }
                                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                                         listOf(Color.Black.copy(alpha = .12f), Color.Black.copy(alpha = .42f), Color.Black.copy(alpha = .88f), Bg))))
                                     Box(Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight).fillMaxHeight().width(720.dp)
@@ -365,7 +389,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             contentPadding = PaddingValues(horizontal = 8.dp)) {
                                             items(visibleEpisodes, key = { it.id }) { ep ->
                                                 val numberedEpisode = if (ep.number == null) ep.copy(number = visibleEpisodes.indexOf(ep) + 1) else ep
-                                                EpisodeCard(numberedEpisode, false) { loadEpisode(numberedEpisode) }
+                                                EpisodeCard(numberedEpisode, false, onBoundsChanged = { episodeCardBounds = it }) { loadEpisode(numberedEpisode) }
                                             }
                                         }
                                     } else if (item.type == "series" && activeEpisode != null) {
@@ -658,10 +682,13 @@ private fun GlassCard(modifier: Modifier = Modifier, content: @Composable Column
 }
 
 @Composable
-private fun EpisodeCard(episode: Episode, selected: Boolean, onClick: () -> Unit) {
+private fun EpisodeCard(episode: Episode, selected: Boolean, onBoundsChanged: (Rect) -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     val highlighted = focused || selected
-    Column(Modifier.width(230.dp).onFocusChanged { focused = it.isFocused }
+    Column(Modifier.width(230.dp).onGloballyPositioned { coordinates ->
+        val p = coordinates.positionInRoot()
+        onBoundsChanged(Rect(p.x, p.y, p.x + coordinates.size.width, p.y + coordinates.size.height))
+    }.onFocusChanged { focused = it.isFocused }
         .shadow(if (highlighted) 20.dp else 8.dp, RoundedCornerShape(18.dp))
         .clip(RoundedCornerShape(18.dp))
         .background(if (highlighted) Brush.verticalGradient(listOf(Color(0xAA777FA0), Color(0xAA343B59), Color(0xDD171D2B))) else Brush.verticalGradient(listOf(Color(0x883B455A), Color(0xAA171D2A))))
