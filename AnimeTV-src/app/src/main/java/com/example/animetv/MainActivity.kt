@@ -282,8 +282,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     AsyncImage(model = preview.background ?: preview.poster, contentDescription = null,
                                         modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
-                                        0f to Color(0x00080A10), 0.38f to Color(0x99080A10), 1f to Color(0xFF080A10),
-                                        startX = Float.POSITIVE_INFINITY, endX = 0f)))
+                                        listOf(Color.Transparent, Color(0x99080A10), Color(0xFF080A10)))))
                                     Row(Modifier.fillMaxSize().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.width(420.dp)) {
                                             Text(preview.name, color = Color.White, fontSize = 24.sp, maxLines = 1)
