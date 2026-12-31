@@ -124,16 +124,6 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var posterWidth by remember { mutableFloatStateOf(prefs.getFloat("poster_width", 145f)) }
     var posterGap by remember { mutableFloatStateOf(prefs.getFloat("poster_gap", 14f)) }
 
-    val detailEntrance = remember { Animatable(1f) }
-    LaunchedEffect(selected?.id) {
-        if (selected != null) {
-            detailEntrance.snapTo(0f)
-            detailEntrance.animateTo(1f, animationSpec = tween(390, easing = FastOutSlowInEasing))
-        } else {
-            detailEntrance.snapTo(1f)
-        }
-    }
-
     fun refreshAddons() {
         scope.launch {
             busy = true
@@ -305,10 +295,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Color.Transparent, Color.Black.copy(alpha = .34f),
                                             Color.Black.copy(alpha = .72f), Color.Black.copy(alpha = .90f)))))
                                 }
-                                Column(Modifier.align(Alignment.Center).widthIn(max = 720.dp).fillMaxWidth(.62f)
-                                    .graphicsLayer {
-                                        translationX = -size.width * (1f - detailEntrance.value)
-                                    }
+                                Column(Modifier.align(Alignment.CenterEnd).widthIn(max = 820.dp).fillMaxWidth(.72f)
                                     .padding(horizontal = 34.dp, vertical = 28.dp),
                                     verticalArrangement = Arrangement.Center,
                                     horizontalAlignment = Alignment.End) {
