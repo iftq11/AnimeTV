@@ -241,7 +241,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 }
                                 if (addons.isEmpty()) Text("ما فيه إضافات مثبتة", color = Color.Gray)
                                 Spacer(Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
                                     Button(onClick = { showAdd = true }) { Text("إضافة مصدر") }
                                     OutlinedButton(onClick = { refreshAddons() }, enabled = !busy) { Text("تحديث الإضافات") }
                                 }
@@ -295,10 +295,11 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 ) {
                                 Column(Modifier.widthIn(max = 540.dp).fillMaxWidth(.48f)
                                     .padding(start = 24.dp, end = 52.dp, top = 34.dp, bottom = 34.dp),
-                                    verticalArrangement = Arrangement.Center) {
-                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White.copy(alpha = .72f), fontSize = 13.sp)
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.End) {
+                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White.copy(alpha = .72f), fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                                     Spacer(Modifier.height(26.dp))
-                                    Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, maxLines = 2)
+                                    Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         details?.year?.let { MetaChip(it) }
                                         details?.runtime?.let { MetaChip(it) }
@@ -307,7 +308,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     }
                                     Spacer(Modifier.height(12.dp))
                                     Text(activeEpisode?.let { "الحلقة ${it.number ?: ""} • ${it.released ?: ""}" } ?: (meta.description ?: "لا يوجد ملخص متاح حالياً"),
-                                        color = Color(0xFFE7E7EE), fontSize = 15.sp, lineHeight = 22.sp, maxLines = 4)
+                                        color = Color(0xFFE7E7EE), fontSize = 15.sp, lineHeight = 22.sp, maxLines = 4, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                                     Spacer(Modifier.height(16.dp))
                                     if (item.type != "series" || activeEpisode != null) {
                                         Button(onClick = {
@@ -323,7 +324,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Text(if (busy) "جارٍ التحميل…" else "▶  تشغيل")
                                         }
                                     } else {
-                                        Text("الحلقات", color = Color.White, fontSize = 22.sp)
+                                        Text("الحلقات", color = Color.White, fontSize = 22.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                                     }
                                     if (item.type == "series" && activeEpisode == null) {
                                         Spacer(Modifier.height(16.dp))
