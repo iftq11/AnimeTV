@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -88,6 +89,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var showSettings by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     var navExpanded by remember { mutableStateOf(false) }
+    var atRightEdge by remember { mutableStateOf(false) }
     val navFocusRequester = remember { FocusRequester() }
     val emptyAddFocusRequester = remember { FocusRequester() }
     var busy by remember { mutableStateOf(false) }
@@ -172,7 +174,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = Panel, primary = Purple)) {
       CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(Modifier.fillMaxSize().background(Bg).onPreviewKeyEvent { event ->
-            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && selected == null && !navExpanded && !showAdd) {
+            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionRight && selected == null && atRightEdge && !navExpanded && !showAdd) {
                 navExpanded = true
                 true
             } else if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft && navExpanded) {
@@ -369,22 +371,23 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 }
                             } else {
                                 LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                                    items(catalogs.flatMap { catalog -> listOf(catalog to 0, catalog to 20, catalog to 40) }) { (catalog, skip) ->
-                                        var rowItems by remember(catalog, skip) { mutableStateOf<List<MediaItem>>(emptyList()) }
-                                        var rowError by remember(catalog, skip) { mutableStateOf<String?>(null) }
-                                        LaunchedEffect(catalog, skip) {
-                                            runCatching { AddonRepository.loadCatalog(catalog, skip) }.onSuccess { rowItems = it }
+                                    items(catalogs, key = { "${it.addonId}:${it.type}:${it.id}" }) { catalog ->
+                                        var rowItems by remember(catalog) { mutableStateOf<List<MediaItem>>(emptyList()) }
+                                        var rowError by remember(catalog) { mutableStateOf<String?>(null) }
+                                        LaunchedEffect(catalog) {
+                                            runCatching { AddonRepository.loadCatalog(catalog, 0) }.onSuccess { rowItems = it }
                                                 .onFailure { rowError = it.message }
                                         }
                                         val filtered = rowItems.filter { search.isBlank() || it.name.contains(search, ignoreCase = true) }
                                         Column {
-                                            Text(if (skip == 0) catalog.name else "${catalog.name} • المزيد", color = Color.White, fontSize = 20.sp)
+                                            Text(catalog.name, color = Color.White, fontSize = 20.sp)
                                             Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
                                             Spacer(Modifier.height(9.dp))
                                             if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(posterGap.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                                                items(filtered, key = { it.id }) { item ->
+                                                itemsIndexed(filtered, key = { _, item -> "${catalog.addonId}:${item.id}" }) { index, item ->
                                                 PosterCard(item, onFocusChange = { focused ->
+                                                    if (focused) atRightEdge = index == 0
                                                     if (focused && previewItem?.id != item.id) {
                                                         previewItem = item
                                                         previewDetails = null
@@ -589,6 +592,7 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
     DisposableEffect(player) { onDispose { player.release() } }
     var controlsVisible by remember { mutableStateOf(true) }
     BackHandler(enabled = true) { controlsVisible = false }
+    val seekRequester = remember { FocusRequester() }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     LaunchedEffect(player) {
@@ -621,6 +625,7 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
             } },
             update = { it.player = player })
         if (controlsVisible) {
+            LaunchedEffect(controlsVisible) { if (controlsVisible) runCatching { seekRequester.requestFocus() } }
             Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
                     .clip(RoundedCornerShape(24.dp)).background(Glass)
@@ -631,7 +636,16 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
                     value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
                     onValueChange = { position = it.toLong(); player.seekTo(position) },
                     valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRequester(seekRequester)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); true }
+                                Key.DirectionRight -> { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration.coerceAtLeast(1L))); true }
+                                Key.Enter, Key.DirectionCenter -> { controlsVisible = true; true }
+                                else -> false
+                            }
+                        }
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     Button(onClick = { player.playWhenReady = !player.isPlaying; controlsVisible = true }) {
