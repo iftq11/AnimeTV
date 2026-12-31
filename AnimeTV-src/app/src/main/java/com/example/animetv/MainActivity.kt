@@ -268,6 +268,31 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     label = { Text("بحث في الكتالوجات") }, modifier = Modifier.width(260.dp))
                             }
                             Spacer(Modifier.height(18.dp))
+                            if (previewItem != null) {
+                                val preview = previewDetails?.item ?: previewItem!!
+                                Box(Modifier.fillMaxWidth().height(188.dp).clip(RoundedCornerShape(20.dp))) {
+                                    AsyncImage(model = preview.background ?: preview.poster, contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF0080A10), Color(0xB3080A10), Color.Transparent))))
+                                    Row(Modifier.fillMaxSize().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(preview.name, color = Color.White, fontSize = 24.sp, maxLines = 1)
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                previewDetails?.year?.let { MetaChip(it) }
+                                                previewDetails?.runtime?.let { MetaChip(it) }
+                                                previewDetails?.imdbRating?.let { MetaChip("★ $it") }
+                                            }
+                                            Spacer(Modifier.height(8.dp))
+                                            Text(preview.description ?: "لا يوجد ملخص متاح حالياً", color = Color(0xFFE7E7EE),
+                                                fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3)
+                                        }
+                                        AsyncImage(model = preview.poster, contentDescription = null,
+                                            modifier = Modifier.width(94.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)),
+                                            contentScale = ContentScale.Crop)
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                            }
                             if (catalogs.isEmpty()) {
                                 Text("لا توجد كتالوجات بعد. أضف إضافة متوافقة مع Stremio.", color = Color.Gray)
                             } else {
@@ -286,7 +311,18 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Spacer(Modifier.height(9.dp))
                                             if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                                items(filtered) { item -> PosterCard(item) { openItem(item) } }
+                                                items(filtered, key = { it.id }) { item ->
+                                                PosterCard(item, onFocusChange = { focused ->
+                                                    if (focused && previewItem?.id != item.id) {
+                                                        previewItem = item
+                                                        previewDetails = null
+                                                        scope.launch {
+                                                            val loaded = runCatching { AddonRepository.loadMeta(item) }.getOrNull()
+                                                            if (previewItem?.id == item.id) previewDetails = loaded
+                                                        }
+                                                    }
+                                                }) { openItem(item) }
+                                            }
                                             }
                                         }
                                     }
@@ -410,9 +446,9 @@ private fun EpisodeCard(episode: Episode, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun PosterCard(item: MediaItem, onClick: () -> Unit) {
+private fun PosterCard(item: MediaItem, onFocusChange: (Boolean) -> Unit, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.width(145.dp).onFocusChanged { focused = it.isFocused }
+    Column(Modifier.width(145.dp).onFocusChanged { focused = it.isFocused; onFocusChange(it.isFocused) }
         .clip(RoundedCornerShape(14.dp))
         .border(if (focused) 3.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .10f), RoundedCornerShape(14.dp))
         .clickable(onClick = onClick).focusable()) {
