@@ -19,7 +19,13 @@ data class MediaItem(
 )
 data class StreamItem(val name: String, val title: String, val url: String?, val externalUrl: String?)
 data class Episode(val id: String, val title: String, val season: Int?, val number: Int?, val released: String?, val thumbnail: String?)
-data class MetaDetails(val item: MediaItem, val episodes: List<Episode>)
+data class MetaDetails(
+    val item: MediaItem,
+    val episodes: List<Episode>,
+    val year: String? = null,
+    val runtime: String? = null,
+    val imdbRating: String? = null
+)
 
 object AddonRepository {
     private val client = OkHttpClient.Builder()
@@ -32,7 +38,7 @@ object AddonRepository {
     }
 
     private fun get(url: String): String {
-        val request = Request.Builder().url(url).header("User-Agent", "ANIME-TV/0.2").build()
+        val request = Request.Builder().url(url).header("User-Agent", "ANIME-TV/0.3").build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("فشل الاتصال: HTTP ${response.code}")
             return response.body?.string() ?: error("استجابة فارغة من الإضافة")
@@ -76,8 +82,7 @@ object AddonRepository {
     }
 
     suspend fun loadMeta(item: MediaItem): MetaDetails = withContext(Dispatchers.IO) {
-        val candidates = (AddonStore.all().map { it.manifestUrl.substringBeforeLast("/") } +
-            item.addonBase).distinct()
+        val candidates = (AddonStore.all().map { it.manifestUrl.substringBeforeLast("/") } + item.addonBase).distinct()
         var parsed: JSONObject? = null
         var lastError: Throwable? = null
         for (base in candidates) {
@@ -105,20 +110,21 @@ object AddonRepository {
                     v.optString("released").takeIf { it.isNotBlank() }, v.optString("thumbnail").httpOrNull()))
             }
         }.sortedWith(compareBy<Episode> { it.season ?: 0 }.thenBy { it.number ?: 0 })
-        MetaDetails(full, episodes)
+        val release = meta.optString("releaseInfo").ifBlank { meta.optString("released") }.ifBlank { meta.optString("year") }
+        val year = Regex("\\d{4}").find(release)?.value
+        val runtime = meta.optString("runtime").takeIf { it.isNotBlank() && it != "null" }
+        val rating = meta.optString("imdbRating").takeIf { it.isNotBlank() && it != "null" }
+        MetaDetails(full, episodes, year, runtime, rating)
     }
 
     suspend fun loadStreams(item: MediaItem, episodeId: String? = null): List<StreamItem> = withContext(Dispatchers.IO) {
         val id = episodeId ?: item.id
-        // Stream providers are commonly separate from catalog providers. Query every installed
-        // add-on that declares stream support, while retaining the catalog provider as fallback.
         val installed = AddonStore.all().filter { addon ->
             (addon.resources.isEmpty() || addon.resources.any { it.equals("stream", ignoreCase = true) }) &&
                 (addon.types.isEmpty() || addon.types.any { it.equals(item.type, ignoreCase = true) })
         }.map { it.manifestUrl.substringBeforeLast("/") }
         val bases = (installed + item.addonBase).distinct()
         val results = mutableListOf<StreamItem>()
-        val errors = mutableListOf<String>()
         for (base in bases) {
             try {
                 val array = JSONObject(get("$base/stream/${item.type}/$id.json")).optJSONArray("streams") ?: JSONArray()
@@ -127,16 +133,11 @@ object AddonRepository {
                     val direct = stream.optString("url").httpOrNull()
                     val external = stream.optString("externalUrl").httpOrNull()
                     if (direct != null || external != null) {
-                        results += StreamItem(
-                            stream.optString("name").ifBlank { "مصدر ${i + 1}" },
-                            stream.optString("title").ifBlank { stream.optString("name") },
-                            direct, external
-                        )
+                        results += StreamItem(stream.optString("name").ifBlank { "مصدر ${i + 1}" },
+                            stream.optString("title").ifBlank { stream.optString("name") }, direct, external)
                     }
                 }
-            } catch (t: Throwable) {
-                errors += (t.message ?: "تعذر الاتصال بمصدر")
-            }
+            } catch (_: Throwable) { }
         }
         results.distinctBy { it.url ?: it.externalUrl ?: it.title }
     }
