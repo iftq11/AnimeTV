@@ -26,6 +26,17 @@ jobs:
       - name: Extract project
         run: unzip -oq AnimeTV.zip -x '.github/workflows/build-apk.yml'
 
+      - name: Inspect source
+        run: |
+          echo '--- MainActivity.kt ---'
+          cat AnimeTV/app/src/main/java/com/example/animetv/MainActivity.kt
+          echo '--- Addons.kt ---'
+          cat AnimeTV/app/src/main/java/com/example/animetv/Addons.kt
+          echo '--- AddonStore.kt ---'
+          cat AnimeTV/app/src/main/java/com/example/animetv/AddonStore.kt
+          echo '--- app/build.gradle.kts ---'
+          cat AnimeTV/app/build.gradle.kts
+
       - name: Build APK
         working-directory: AnimeTV
         run: gradle --no-daemon assembleDebug
