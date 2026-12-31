@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,6 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -129,7 +132,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
 
     LaunchedEffect(Unit) { refreshAddons() }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = playingUrl == null) {
         when {
             playingUrl != null -> playingUrl = null
             showSources -> showSources = false
@@ -141,6 +144,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = Panel, primary = Purple)) {
+      CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(Modifier.fillMaxSize().background(Bg)) {
             if (playingUrl != null) {
                 VideoScreen(activity, playingUrl!!)
@@ -188,7 +192,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             Spacer(Modifier.height(14.dp))
                             GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
                                 Text("تحديث التطبيق", color = Color.White, fontSize = 21.sp)
-                                Text("الإصدار الحالي 0.6.0. افتح صفحة الإصدارات لتحميل أحدث APK عند توفره.", color = Color.LightGray, fontSize = 13.sp)
+                                Text("الإصدار الحالي 0.8.0. افتح صفحة الإصدارات لتحميل أحدث APK عند توفره.", color = Color.LightGray, fontSize = 13.sp)
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = {
                                     runCatching {
@@ -204,8 +208,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 AnimatedContent(
                                     targetState = activeEpisode?.thumbnail ?: meta.background ?: meta.poster,
                                     transitionSpec = {
-                                        (fadeIn(animationSpec = tween(520)) + scaleIn(initialScale = 1.12f, animationSpec = tween(520))) togetherWith
-                                            (fadeOut(animationSpec = tween(220)) + scaleOut(targetScale = 0.96f, animationSpec = tween(220)))
+                                        (fadeIn(animationSpec = tween(650)) + scaleIn(initialScale = 0.72f, animationSpec = tween(650))) togetherWith
+                                            (fadeOut(animationSpec = tween(260)) + scaleOut(targetScale = 1.04f, animationSpec = tween(260)))
                                     },
                                     label = "episodeBackdropExpansion"
                                 ) { backdrop ->
@@ -260,7 +264,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                         val visibleEpisodes = if (seasons.isEmpty()) episodes else episodes.filter { (it.season ?: chosenSeason) == chosenSeason }
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                             items(visibleEpisodes, key = { it.id }) { ep ->
-                                                EpisodeCard(ep, activeEpisode?.id == ep.id) { loadEpisode(ep) }
+                                                val numberedEpisode = if (ep.number == null) ep.copy(number = visibleEpisodes.indexOf(ep) + 1) else ep
+                                                EpisodeCard(numberedEpisode, activeEpisode?.id == ep.id) { loadEpisode(numberedEpisode) }
                                             }
                                         }
                                     }
@@ -273,12 +278,14 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             Spacer(Modifier.height(6.dp))
                             if (previewItem != null) {
                                 val preview = previewDetails?.item ?: previewItem!!
-                                Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(20.dp))) {
+                                Box(Modifier.fillMaxWidth().height(218.dp).clip(RoundedCornerShape(20.dp))) {
                                     AsyncImage(model = preview.background ?: preview.poster, contentDescription = null,
                                         modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF0080A10), Color(0xB3080A10), Color.Transparent))))
-                                    Row(Modifier.fillMaxSize().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
+                                    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                                        0f to Color(0x00080A10), 0.38f to Color(0x99080A10), 1f to Color(0xFF080A10),
+                                        startX = Float.POSITIVE_INFINITY, endX = 0f)))
+                                    Row(Modifier.fillMaxSize().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.width(420.dp)) {
                                             Text(preview.name, color = Color.White, fontSize = 24.sp, maxLines = 1)
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 previewDetails?.year?.let { MetaChip(it) }
@@ -289,9 +296,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Text(preview.description ?: "لا يوجد ملخص متاح حالياً", color = Color(0xFFE7E7EE),
                                                 fontSize = 13.sp, lineHeight = 18.sp, maxLines = 3)
                                         }
-                                        AsyncImage(model = preview.poster, contentDescription = null,
-                                            modifier = Modifier.width(94.dp).fillMaxHeight().clip(RoundedCornerShape(12.dp)),
-                                            contentScale = ContentScale.Crop)
+                                        Spacer(Modifier.weight(1f))
                                     }
                                 }
                                 Spacer(Modifier.height(12.dp))
@@ -299,7 +304,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                             if (catalogs.isEmpty()) {
                                 Text("لا توجد كتالوجات بعد. أضف إضافة متوافقة مع Stremio.", color = Color.Gray)
                             } else {
-                                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+                                LazyColumn(Modifier.weight(1f).fillMaxWidth().focusGroup(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                                     items(catalogs) { catalog ->
                                         var rowItems by remember(catalog) { mutableStateOf<List<MediaItem>>(emptyList()) }
                                         var rowError by remember(catalog) { mutableStateOf<String?>(null) }
@@ -313,7 +318,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                             Text(catalog.addonName, color = Color.Gray, fontSize = 11.sp)
                                             Spacer(Modifier.height(9.dp))
                                             if (filtered.isEmpty()) Text(rowError ?: if (busy) "جارٍ التحميل…" else "لا توجد عناصر في هذا الكتالوج", color = Color.Gray)
-                                            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                            LazyRow(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                                 items(filtered, key = { it.id }) { item ->
                                                 PosterCard(item, onFocusChange = { focused ->
                                                     if (focused && previewItem?.id != item.id) {
@@ -340,10 +345,10 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                 }
             }
             if (selected == null && playingUrl == null) {
-                Column(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp)
-                    .clip(RoundedCornerShape(24.dp)).background(Color(0xC91C2230))
+                Column(Modifier.align(Alignment.CenterEnd).padding(end = 2.dp)
+                    .clip(RoundedCornerShape(24.dp)).background(Color(0x001C2230))
                     .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(24.dp))
-                    .padding(7.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    .padding(1.dp).focusGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     RailNavItem("الإعدادات", "⚙") { showSettings = true; showSearch = false; showAdd = false }
                     RailNavItem("البحث", "⌕") { showSearch = true; showSettings = false; showAdd = false }
                     RailNavItem("الإضافات", "◇") { showAdd = true; showSettings = false; showSearch = false }
@@ -406,6 +411,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                 )
             }
         }
+      }
     }
 }
 
@@ -429,7 +435,7 @@ private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
 @Composable
 private fun RailNavItem(label: String, icon: String, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.width(if (focused) 142.dp else 12.dp).height(48.dp)
+    Row(Modifier.width(if (focused) 142.dp else 1.dp).height(48.dp)
         .clip(RoundedCornerShape(16.dp))
         .background(if (focused) Color.White.copy(alpha = .20f) else Color.Transparent)
         .border(if (focused) 2.dp else 0.dp, if (focused) Purple else Color.Transparent, RoundedCornerShape(16.dp))
@@ -514,6 +520,7 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
     }
     DisposableEffect(player) { onDispose { player.release() } }
     var controlsVisible by remember { mutableStateOf(true) }
+    BackHandler(enabled = true) { controlsVisible = false }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     LaunchedEffect(player) {
@@ -528,8 +535,7 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); controlsVisible = true; true }
-                    Key.DirectionRight -> { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)); controlsVisible = true; true }
+                    Key.DirectionLeft, Key.DirectionRight -> { controlsVisible = true; false }
                     Key.Enter, Key.DirectionCenter, Key.Spacebar -> { player.playWhenReady = !player.isPlaying; controlsVisible = true; true }
                     Key.DirectionUp, Key.DirectionDown -> { controlsVisible = true; false }
                     else -> false
@@ -548,9 +554,10 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
             update = { it.player = player })
         if (controlsVisible) {
             Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
-                    .padding(horizontal = 34.dp, vertical = 22.dp)
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)
+                    .clip(RoundedCornerShape(24.dp)).background(Glass)
+                    .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 24.dp, vertical = 18.dp)
             ) {
                 Slider(
                     value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
@@ -559,24 +566,13 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
                     modifier = Modifier.fillMaxWidth()
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                    TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); controlsVisible = true }) {
-                        Text("−10 ث", color = Color.White, fontSize = 17.sp)
-                    }
                     Button(onClick = { player.playWhenReady = !player.isPlaying; controlsVisible = true }) {
                         Text(if (player.isPlaying) "إيقاف مؤقت" else "تشغيل")
-                    }
-                    TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)); controlsVisible = true }) {
-                        Text("+10 ث", color = Color.White, fontSize = 17.sp)
                     }
                     Spacer(Modifier.weight(1f))
                     Text("${formatTime(position)} / ${formatTime(duration)}", color = Color.White, fontSize = 13.sp)
                 }
             }
-        }
-        TextButton(onClick = { controlsVisible = !controlsVisible },
-            modifier = Modifier.align(Alignment.TopEnd).padding(18.dp)
-                .background(Color.Black.copy(alpha = .45f), RoundedCornerShape(50))) {
-            Text(if (controlsVisible) "إخفاء التحكم" else "إظهار التحكم", color = Color.White)
         }
     }
 }
