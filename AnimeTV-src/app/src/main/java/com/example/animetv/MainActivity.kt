@@ -120,7 +120,9 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     BackHandler(enabled = true) {
         when {
             playingUrl != null -> playingUrl = null
+            showSources -> showSources = false
             showAdd -> showAdd = false
+            showSearch -> showSearch = false
             showSettings -> showSettings = false
             selected != null -> { selected = null; details = null; streams = emptyList(); activeEpisode = null }
         }
@@ -361,6 +363,23 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun GlassNavItem(label: String, icon: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        Modifier.clip(RoundedCornerShape(50))
+            .background(if (focused) Color.White.copy(alpha = .20f) else Glass)
+            .border(if (focused) 2.dp else 1.dp, if (focused) Purple else Color.White.copy(alpha = .18f), RoundedCornerShape(50))
+            .clickable(onClick = onClick).focusable().onFocusChanged { focused = it.isFocused }
+            .padding(horizontal = 13.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, color = Color.White, fontSize = 18.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Color.White, fontSize = 12.sp)
     }
 }
 
