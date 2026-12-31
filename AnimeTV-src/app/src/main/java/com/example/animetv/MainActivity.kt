@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -57,6 +64,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var streams by remember { mutableStateOf(emptyList<StreamItem>()) }
     var playingUrl by remember { mutableStateOf<String?>(null) }
     var showAdd by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("أضف رابط إضافة Stremio لعرض الأفلام والمسلسلات") }
@@ -107,24 +115,70 @@ private fun AnimeTvApp(activity: ComponentActivity) {
 
     LaunchedEffect(Unit) { refreshAddons() }
 
+    BackHandler(enabled = playingUrl != null || showSettings || selected != null) {
+        when {
+            playingUrl != null -> playingUrl = null
+            showAdd -> showAdd = false
+            showSettings -> showSettings = false
+            selected != null -> { selected = null; details = null; streams = emptyList(); activeEpisode = null }
+        }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(background = Bg, surface = Panel, primary = Purple)) {
         Box(Modifier.fillMaxSize().background(Bg)) {
             if (playingUrl != null) {
-                VideoScreen(activity, playingUrl!!) { playingUrl = null }
+                VideoScreen(activity, playingUrl!!)
             } else {
                 Column(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("ANIME", color = Color.White, fontSize = 28.sp)
                         Text(" TV", color = Purple, fontSize = 28.sp)
                         Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { showAdd = true }) { Text("إدارة الإضافات") }
-                        TextButton(onClick = { refreshAddons() }) { Text("تحديث") }
+                        TextButton(onClick = { showSettings = true }) { Text("الإعدادات ⚙") }
                     }
                     Spacer(Modifier.height(14.dp))
                     when {
+                        showSettings -> {
+                            Text("الإعدادات", color = Color.White, fontSize = 30.sp)
+                            Spacer(Modifier.height(18.dp))
+                            GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
+                                Text("الإضافات", color = Color.White, fontSize = 21.sp)
+                                Text("إدارة إضافات Stremio المثبتة وإضافة مصادر جديدة.", color = Color.LightGray, fontSize = 13.sp)
+                                Spacer(Modifier.height(10.dp))
+                                addons.forEach { addon ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(addon.name, color = Color.White, fontSize = 14.sp)
+                                            Text(addon.manifestUrl, color = Color.Gray, fontSize = 10.sp, maxLines = 1)
+                                        }
+                                        TextButton(onClick = {
+                                            AddonStore.remove(addon.manifestUrl)
+                                            addons = AddonStore.all()
+                                            catalogs = addons.flatMap { it.catalogs }
+                                        }) { Text("حذف") }
+                                    }
+                                }
+                                if (addons.isEmpty()) Text("ما فيه إضافات مثبتة", color = Color.Gray)
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Button(onClick = { showAdd = true }) { Text("إضافة مصدر") }
+                                    OutlinedButton(onClick = { refreshAddons() }, enabled = !busy) { Text("تحديث الإضافات") }
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            GlassCard(Modifier.fillMaxWidth().padding(18.dp)) {
+                                Text("تحديث التطبيق", color = Color.White, fontSize = 21.sp)
+                                Text("الإصدار الحالي 0.4.0. افتح صفحة الإصدارات لتحميل أحدث APK عند توفره.", color = Color.LightGray, fontSize = 13.sp)
+                                Spacer(Modifier.height(10.dp))
+                                Button(onClick = {
+                                    runCatching {
+                                        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/iftq11/AnimeTV/releases")))
+                                    }.onFailure { message = "تعذر فتح صفحة التحديثات" }
+                                }) { Text("التحقق من تحديث التطبيق") }
+                            }
+                        }
                         selected != null -> {
                             val item = selected!!
-                            TextButton(onClick = { selected = null; details = null; streams = emptyList(); activeEpisode = null }) { Text("← رجوع") }
                             val meta = details?.item ?: item
                             Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(22.dp))) {
                                 AsyncImage(model = meta.background ?: meta.poster, contentDescription = null,
@@ -319,7 +373,7 @@ private fun PosterCard(item: MediaItem, onClick: () -> Unit) {
 }
 
 @Composable
-private fun VideoScreen(activity: ComponentActivity, url: String, onBack: () -> Unit) {
+private fun VideoScreen(activity: ComponentActivity, url: String) {
     val decor = activity.window.decorView
     DisposableEffect(url) {
         val previous = decor.systemUiVisibility
@@ -336,16 +390,76 @@ private fun VideoScreen(activity: ComponentActivity, url: String, onBack: () -> 
         }
     }
     DisposableEffect(player) { onDispose { player.release() } }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    var controlsVisible by remember { mutableStateOf(true) }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(player) {
+        while (true) {
+            position = player.currentPosition.coerceAtLeast(0L)
+            duration = player.duration.takeIf { it > 0L } ?: 0L
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); controlsVisible = true; true }
+                    Key.DirectionRight -> { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)); controlsVisible = true; true }
+                    Key.Enter, Key.DirectionCenter, Key.Spacebar -> { player.playWhenReady = !player.isPlaying; controlsVisible = true; true }
+                    Key.DirectionUp, Key.DirectionDown -> { controlsVisible = true; false }
+                    else -> false
+                }
+            }
+    ) {
         AndroidView(modifier = Modifier.fillMaxSize(),
             factory = { context -> PlayerView(context).also { view ->
                 view.player = player
-                view.useController = true
+                view.useController = false
                 view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                view.isFocusable = true
+                view.isFocusableInTouchMode = true
             } },
             update = { it.player = player })
-        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)
-            .background(Color.Black.copy(alpha = .45f), RoundedCornerShape(50))) { Text("رجوع", color = Color.White) }
+        if (controlsVisible) {
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xE6000000))))
+                    .padding(horizontal = 34.dp, vertical = 22.dp)
+            ) {
+                Slider(
+                    value = if (duration > 0) position.toFloat().coerceIn(0f, duration.toFloat()) else 0f,
+                    onValueChange = { position = it.toLong(); player.seekTo(position) },
+                    valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    TextButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); controlsVisible = true }) {
+                        Text("−10 ث", color = Color.White, fontSize = 17.sp)
+                    }
+                    Button(onClick = { player.playWhenReady = !player.isPlaying; controlsVisible = true }) {
+                        Text(if (player.isPlaying) "إيقاف مؤقت" else "تشغيل")
+                    }
+                    TextButton(onClick = { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)); controlsVisible = true }) {
+                        Text("+10 ث", color = Color.White, fontSize = 17.sp)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("${formatTime(position)} / ${formatTime(duration)}", color = Color.White, fontSize = 13.sp)
+                }
+            }
+        }
+        TextButton(onClick = { controlsVisible = !controlsVisible },
+            modifier = Modifier.align(Alignment.TopEnd).padding(18.dp)
+                .background(Color.Black.copy(alpha = .45f), RoundedCornerShape(50))) {
+            Text(if (controlsVisible) "إخفاء التحكم" else "إظهار التحكم", color = Color.White)
+        }
     }
+}
+
+private fun formatTime(ms: Long): String {
+    if (ms <= 0L) return "00:00"
+    val total = ms / 1000L
+    return "%02d:%02d".format(total / 60L, total % 60L)
 }
