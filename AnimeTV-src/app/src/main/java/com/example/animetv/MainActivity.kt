@@ -470,7 +470,7 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
                 when (event.key) {
                     Key.DirectionLeft -> { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)); controlsVisible = true; true }
                     Key.DirectionRight -> { player.seekTo((player.currentPosition + 10_000L).coerceAtMost(if (duration > 0) duration else Long.MAX_VALUE)); controlsVisible = true; true }
-                    Key.Enter, Key.DirectionCenter, Key.Space -> { player.playWhenReady = !player.isPlaying; controlsVisible = true; true }
+                    Key.Enter, Key.DirectionCenter, Key.Spacebar -> { player.playWhenReady = !player.isPlaying; controlsVisible = true; true }
                     Key.DirectionUp, Key.DirectionDown -> { controlsVisible = true; false }
                     else -> false
                 }
