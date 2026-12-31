@@ -24,7 +24,7 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract project
-        run: unzip -oq AnimeTV_GitHub_Build_Ready.zip -x '.github/workflows/build-apk.yml'
+        run: unzip -oq AnimeTV.zip -x '.github/workflows/build-apk.yml'
 
       - name: Build APK
         working-directory: AnimeTV
