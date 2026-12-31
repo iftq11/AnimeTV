@@ -41,6 +41,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -288,19 +289,14 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
                                 Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(600.dp)
                                     .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .58f), Color.Black.copy(alpha = .92f)))))
-                                AnimatedVisibility(
-                                    visible = true,
-                                    enter = fadeIn(animationSpec = tween(180)),
-                                    modifier = Modifier.align(Alignment.CenterRight)
-                                ) {
-                                Column(Modifier.widthIn(max = 540.dp).fillMaxWidth(.48f)
+                                Column(Modifier.align(Alignment.CenterStart).widthIn(max = 540.dp).fillMaxWidth(.48f)
                                     .padding(start = 24.dp, end = 52.dp, top = 34.dp, bottom = 34.dp),
                                     verticalArrangement = Arrangement.Center,
-                                    horizontalAlignment = Alignment.End) {
-                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White.copy(alpha = .72f), fontSize = 13.sp, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                                    horizontalAlignment = Alignment.Start) {
+                                    Text(if (activeEpisode == null) "تفاصيل العمل" else "تفاصيل الحلقة", color = Color.White.copy(alpha = .72f), fontSize = 13.sp, textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth())
                                     Spacer(Modifier.height(26.dp))
                                     Text(activeEpisode?.title ?: meta.name, color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, maxLines = 2, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start)) {
                                         details?.year?.let { MetaChip(it) }
                                         details?.runtime?.let { MetaChip(it) }
                                         details?.imdbRating?.let { MetaChip("★ IMDb $it") }
@@ -349,7 +345,6 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                                     } else if (item.type == "series" && activeEpisode != null) {
                                         TextButton(onClick = { activeEpisode = null; streams = emptyList() }) { Text("العودة إلى جميع الحلقات", color = Color.White) }
                                     }
-                                }
                                 }
                                 if (busy) Text("جارٍ التحميل…", color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).padding(18.dp))
                             }
