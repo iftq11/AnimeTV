@@ -115,7 +115,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
 
     LaunchedEffect(Unit) { refreshAddons() }
 
-    BackHandler(enabled = playingUrl != null || showSettings || selected != null) {
+    BackHandler(enabled = true) {
         when {
             playingUrl != null -> playingUrl = null
             showAdd -> showAdd = false
@@ -401,7 +401,7 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
         }
     }
     Box(
-        Modifier.fillMaxSize().background(Color.Black)
+        Modifier.fillMaxSize().background(Color.Black).focusable()
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
@@ -419,8 +419,8 @@ private fun VideoScreen(activity: ComponentActivity, url: String) {
                 view.useController = false
                 view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 view.setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                view.isFocusable = true
-                view.isFocusableInTouchMode = true
+                view.isFocusable = false
+                view.isFocusableInTouchMode = false
             } },
             update = { it.player = player })
         if (controlsVisible) {
