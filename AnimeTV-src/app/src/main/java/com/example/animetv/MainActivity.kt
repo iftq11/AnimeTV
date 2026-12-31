@@ -72,6 +72,8 @@ private fun AnimeTvApp(activity: ComponentActivity) {
     var message by remember { mutableStateOf("أضف رابط إضافة Stremio لعرض الأفلام والمسلسلات") }
     var search by remember { mutableStateOf("") }
     var activeEpisode by remember { mutableStateOf<Episode?>(null) }
+    var previewItem by remember { mutableStateOf<MediaItem?>(null) }
+    var previewDetails by remember { mutableStateOf<MetaDetails?>(null) }
 
     fun refreshAddons() {
         scope.launch {
@@ -133,7 +135,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
             if (playingUrl != null) {
                 VideoScreen(activity, playingUrl!!)
             } else {
-                Column(Modifier.fillMaxSize().padding(horizontal = 42.dp, vertical = 20.dp)) {
+                Column(Modifier.fillMaxSize().padding(if (selected != null) 0.dp else 20.dp).padding(horizontal = if (selected != null) 0.dp else 42.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("اكتشف", color = Color.White, fontSize = 28.sp)
                         Spacer(Modifier.weight(1f))
@@ -195,7 +197,7 @@ private fun AnimeTvApp(activity: ComponentActivity) {
                         selected != null -> {
                             val item = selected!!
                             val meta = details?.item ?: item
-                            Box(Modifier.fillMaxSize().clip(RoundedCornerShape(24.dp))) {
+                            Box(Modifier.fillMaxSize()) {
                                 AsyncImage(model = activeEpisode?.thumbnail ?: meta.background ?: meta.poster, contentDescription = null,
                                     modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .28f), Color.Black.copy(alpha = .65f), Bg))))
