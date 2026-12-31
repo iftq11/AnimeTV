@@ -64,10 +64,10 @@ object AddonRepository {
         Addon(name, manifestUrl, id, types, catalogs, resources)
     }
 
-    suspend fun loadCatalog(catalog: Catalog): List<MediaItem> = withContext(Dispatchers.IO) {
+    suspend fun loadCatalog(catalog: Catalog, skip: Int = 0): List<MediaItem> = withContext(Dispatchers.IO) {
         val addon = AddonStore.findById(catalog.addonId) ?: error("الإضافة غير موجودة")
         val base = addon.manifestUrl.substringBeforeLast("/")
-        val url = "$base/catalog/${catalog.type}/${catalog.id}.json"
+        val url = "$base/catalog/${catalog.type}/${catalog.id}.json?skip=${skip.coerceAtLeast(0)}"
         val metas = JSONObject(get(url)).optJSONArray("metas") ?: JSONArray()
         buildList {
             for (i in 0 until metas.length()) {
